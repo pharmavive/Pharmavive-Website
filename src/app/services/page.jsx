@@ -250,7 +250,7 @@ export default function ServicesPage() {
 
   // RFQ Form State
   const [selectedService, setSelectedService] = useState('Custom Organic Synthesis');
-  const [selectedScale, setSelectedScale] = useState('Gram (1 g - 100 g)');
+  const [selectedScale, setSelectedScale] = useState('Grams (1g - 100g)');
   const [email, setEmail] = useState('');
   const [company, setCompany] = useState('');
   const [inquiryText, setInquiryText] = useState('');

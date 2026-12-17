@@ -200,7 +200,7 @@ export default function ProductDetailPage() {
     );
   }
 
-  if (!loading && error && !product) {
+  if (!loading && !product) {
     return (
       <div className="min-h-screen bg-[#F8FAFC] py-24 flex items-center justify-center">
         <div className="max-w-md mx-auto px-6 text-center space-y-5 bg-white p-8 rounded-3xl border border-slate-200 shadow-sm">

@@ -729,7 +729,7 @@ export default function ContactPage() {
                       height="100%"
                       title="Pharmavive Corporate Office Location"
                       style={{ border: 0 }}
-                      allowFullScreen=""
+                      allowFullScreen
                       loading="lazy"
                     />
                   ) : activeLocation === 'china' ? (
@@ -739,7 +739,7 @@ export default function ContactPage() {
                       height="100%"
                       title="Pharmavive Shanghai Office Location"
                       style={{ border: 0 }}
-                      allowFullScreen=""
+                      allowFullScreen
                       loading="lazy"
                     />
                   ) : (
@@ -749,7 +749,7 @@ export default function ContactPage() {
                       height="100%"
                       title="Pharmavive R&D Facility Location"
                       style={{ border: 0 }}
-                      allowFullScreen=""
+                      allowFullScreen
                       loading="lazy"
                     />
                   )}

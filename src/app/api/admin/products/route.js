@@ -1,427 +1,409 @@
 // src/app/api/admin/products/route.js
 import { NextResponse } from 'next/server';
 import { getToken } from 'next-auth/jwt';
-import formidable from 'formidable';
-import { v2 as cloudinary } from 'cloudinary';
-import { Readable } from 'stream'; // Import Readable from 'stream' module
-import fs from 'fs';
-
-import connectDB from '../../../../lib/mongodb';
-import Product from '../../../../models/Product';
-import SubCategory from '../../../../models/SubCategory';
-import MainCategory from '../../../../models/MainCategory';
+import cloudinary, { uploadBufferToCloudinary } from '../../../../lib/cloudinary';
+import {
+  getAsunaAdmin,
+  newId,
+  getAuthSecret,
+  extractCloudinaryPublicId,
+  resolveUniqueProductSlug,
+  isUniqueViolation,
+  escapeLikePattern,
+  quotePostgrestFilterVal,
+} from '../../../../lib/postgres';
 import { generateSlug } from '../../../../utils/stringUtils';
+import cache from '../../../../lib/cache';
 
-// --- DEBUGGING LOGS FOR MODELS ---
-console.log('DEBUG: Product model imported:', Product ? 'Defined' : 'Undefined');
-console.log('DEBUG: SubCategory model imported:', SubCategory ? 'Defined' : 'Undefined');
-console.log('DEBUG: MainCategory model imported:', MainCategory ? 'Defined' : 'Undefined');
-// --- END DEBUGGING LOGS FOR MODELS ---
+const PRODUCT_SELECT =
+  'id, name, slug, cat_number, chemical_name, cas_number, molecular_formula, molecular_weight, purity, image, stock, created_at, updated_at, sub_category:sub_categories!inner(id, name, slug, main_category:main_categories!inner(id, name, slug))';
 
-const secret = process.env.NEXTAUTH_SECRET;
-
-// Configure Cloudinary
-cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET,
-  secure: true,
-});
-
-// Disable body parser for formidable, as we're handling it manually
-export const config = {
-  api: {
-    bodyParser: false,
-  },
-};
-
-// Helper function to convert a stream to a buffer (used for reading file content from temp path)
-async function streamToBuffer(stream) {
-  return new Promise((resolve, reject) => {
-    const chunks = [];
-    stream.on('data', (chunk) => chunks.push(chunk));
-    stream.on('end', () => resolve(Buffer.concat(chunks)));
-    stream.on('error', reject);
-  });
+function mapProductRow(r) {
+  return {
+    _id: r.id,
+    id: r.id,
+    name: r.name,
+    slug: r.slug,
+    catNumber: r.cat_number,
+    chemicalName: r.chemical_name,
+    casNumber: r.cas_number,
+    molecularFormula: r.molecular_formula,
+    molecularWeight: r.molecular_weight,
+    purity: r.purity,
+    image: r.image,
+    stock: r.stock,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+    subCategory: {
+      _id: r.sub_category.id,
+      id: r.sub_category.id,
+      name: r.sub_category.name,
+      slug: r.sub_category.slug,
+      mainCategory: {
+        _id: r.sub_category.main_category.id,
+        id: r.sub_category.main_category.id,
+        name: r.sub_category.main_category.name,
+        slug: r.sub_category.main_category.slug,
+      },
+    },
+  };
 }
 
-// --- parseFormidable Helper Function using manual Node.js Readable stream creation ---
-// This attempts to create a Node.js compatible stream from the Web Request body.
-// It's a workaround for formidable's expectation of Node.js IncomingMessage.
-async function parseFormidable(req) {
-  const form = formidable({});
-  // Read the entire request body into a buffer. This consumes the stream once.
-  const requestBuffer = Buffer.from(await req.arrayBuffer());
-
-  // Create a new Node.js Readable stream and push the buffer into it.
-  const nodeReadableStream = new Readable();
-  nodeReadableStream.push(requestBuffer);
-  nodeReadableStream.push(null); // Signal end of stream
-
-  // Create a mock request object that formidable can interact with.
-  // We attach necessary HTTP request properties and Node.js stream methods.
-  const formidableReq = Object.assign(nodeReadableStream, {
-    headers: Object.fromEntries(req.headers),
-    method: req.method,
-    url: req.url,
-    // Explicitly bind stream methods formidable might call
-    on: nodeReadableStream.on.bind(nodeReadableStream),
-    pipe: nodeReadableStream.pipe.bind(nodeReadableStream),
-    read: nodeReadableStream.read.bind(nodeReadableStream),
-    pause: nodeReadableStream.pause.bind(nodeReadableStream),
-    resume: nodeReadableStream.resume.bind(nodeReadableStream),
-    // formidable might look for this internal property
-    _readableState: nodeReadableStream._readableState || { highWaterMark: 16 * 1024 },
-  });
-
-  return new Promise((resolve, reject) => {
-    // Pass the mocked request object to formidable
-    form.parse(formidableReq, (err, fields, files) => {
-      if (err) {
-        console.error('Formidable parse error:', err);
-        return reject(err);
-      }
-      // Formidable returns fields/files as arrays, convert to single values if expected
-      const singleValueFields = {};
-      for (const key in fields) {
-        singleValueFields[key] = Array.isArray(fields[key]) ? fields[key][0] : fields[key];
-      }
-      const singleValueFiles = {};
-      for (const key in files) {
-        singleValueFiles[key] = Array.isArray(files[key]) ? files[key][0] : files[key];
-      }
-      resolve({ fields: singleValueFields, files: singleValueFiles });
-    });
-  });
+function normalizeStock(stock) {
+  if (typeof stock !== 'string') return 'Instock';
+  const normalized = stock.trim().toLowerCase();
+  if (normalized === 'out of stock' || normalized === 'outofstock') {
+    return 'Out of stock';
+  }
+  return 'Instock';
 }
 
+function getFieldStr(formData, key) {
+  const v = formData.get(key);
+  return typeof v === 'string' ? v : '';
+}
 
-// --- GET Request (Fetch Products) ---
+// --- GET Request (Fetch Products - Admin) ---
 export async function GET(req) {
   try {
-    const token = await getToken({ req, secret });
+    const token = await getToken({ req, secret: getAuthSecret() });
     if (!token || !token.isAdmin) {
-      console.log('[API GET] Unauthorized access attempt (token missing or not admin).');
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
 
-    await connectDB();
-    console.log('[API GET] Database connected.');
-
     const { searchParams } = new URL(req.url);
-    const search = searchParams.get('search') || '';
-    const limit = parseInt(searchParams.get('limit') || '10');
-    const skip = parseInt(searchParams.get('skip') || '0');
+    const search = (searchParams.get('search') || '').trim();
+    const parsedLimit = parseInt(searchParams.get('limit') || '10', 10);
+    const parsedSkip = parseInt(searchParams.get('skip') || '0', 10);
+    const limit = Number.isFinite(parsedLimit) && parsedLimit >= 1 ? Math.min(parsedLimit, 200) : 10;
+    const skip = Number.isFinite(parsedSkip) && parsedSkip >= 0 ? parsedSkip : 0;
 
-    console.log(`[API GET] Query received: page=${(skip/limit)+1}, limit=${limit}, search="${search}", etc.`);
+    const db = getAsunaAdmin();
+    let queryBuilder = db.from('products').select(PRODUCT_SELECT, { count: 'exact' });
 
-    let query = {};
     if (search) {
-      query = {
-        $or: [
-          { name: { $regex: search, $options: 'i' } },
-          { catNumber: { $regex: search, $options: 'i' } },
-          { chemicalName: { $regex: search, $options: 'i' } },
-          { casNumber: { $regex: search, $options: 'i' } },
-          { molecularFormula: { $regex: search, $options: 'i' } },
-        ],
-      };
+      const pattern = quotePostgrestFilterVal(`%${escapeLikePattern(search)}%`);
+      queryBuilder = queryBuilder.or(
+        [
+          `name.ilike.${pattern}`,
+          `cat_number.ilike.${pattern}`,
+          `chemical_name.ilike.${pattern}`,
+          `cas_number.ilike.${pattern}`,
+          `molecular_formula.ilike.${pattern}`,
+        ].join(',')
+      );
     }
 
-    const products = await Product.find(query)
-      .populate({
-        path: 'subCategory',
-        populate: { path: 'mainCategory' },
-      })
-      .limit(limit)
-      .skip(skip)
-      .sort({ createdAt: -1 });
+    const { data: rows, count, error } = await queryBuilder
+      .order('created_at', { ascending: false })
+      .range(skip, skip + limit - 1);
 
-    const totalCount = await Product.countDocuments(query);
-    console.log(`[API GET] Fetched ${products.length} products (total: ${totalCount}) for search "${search}"`);
+    if (error) throw error;
+
+    const totalCount = Number(count || 0);
+    const products = (rows || []).map(mapProductRow);
 
     return NextResponse.json({ success: true, products, totalCount }, { status: 200 });
   } catch (error) {
-    console.error('[API GET] Error fetching products:', error);
-    return NextResponse.json({ success: false, error: error.message || 'Internal Server Error' }, { status: 500 });
+    console.error('[API GET /api/admin/products] Error fetching products:', error);
+    return NextResponse.json(
+      { success: false, error: error?.message || 'Internal Server Error' },
+      { status: 500 }
+    );
   }
 }
 
 // --- POST Request (Create Product) ---
 export async function POST(req) {
-  let uploadedFile = null;
   try {
-    const token = await getToken({ req, secret });
+    const token = await getToken({ req, secret: getAuthSecret() });
     if (!token || !token.isAdmin) {
-      console.log('[API POST] Unauthorized access attempt (token missing or not admin).');
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
 
-    await connectDB();
-    console.log('[API POST] Database connected.');
-
-    const { fields, files } = await parseFormidable(req); // Note: parseFormidable now returns an object {fields, files}
-    console.log('[API POST] Fields received from form:', fields);
-    console.log('[API POST] Files received from form:', files);
-
-    const { name, catNumber, chemicalName, casNumber, molecularFormula, molecularWeight, purity, subCategory, stock } = fields;
-    console.log('[API POST] Destructured stock value:', stock);
-    uploadedFile = files.image || null; // Ensure uploadedFile gets the image file
+    const formData = await req.formData();
+    const name = getFieldStr(formData, 'name').trim();
+    const catNumber = getFieldStr(formData, 'catNumber').trim();
+    const chemicalName = getFieldStr(formData, 'chemicalName').trim();
+    const casNumber = getFieldStr(formData, 'casNumber').trim();
+    const molecularFormula = getFieldStr(formData, 'molecularFormula').trim();
+    const molecularWeight = getFieldStr(formData, 'molecularWeight').trim();
+    const purity = getFieldStr(formData, 'purity').trim();
+    const subCategory = getFieldStr(formData, 'subCategory').trim();
+    const stock = getFieldStr(formData, 'stock');
+    const imageFile = formData.get('image');
 
     if (!name || !catNumber || !subCategory) {
-      console.error('[API POST] Error: Missing required product fields.');
-      return NextResponse.json({ success: false, error: 'Product name, catalog number, and subcategory are required.' }, { status: 400 });
+      return NextResponse.json(
+        { success: false, error: 'Product name, catalog number, and subcategory are required.' },
+        { status: 400 }
+      );
     }
 
-    // Check for existing product by name (case-insensitive)
-    const existingProductByName = await Product.findOne({ name: new RegExp(`^${name.trim()}$`, 'i') });
-    if (existingProductByName) {
-      console.warn(`[API POST] Conflict: Product with name "${name}" already exists.`);
-      return NextResponse.json({ success: false, error: `A product with the name "${name}" already exists.` }, { status: 409 });
-    }
+    const db = getAsunaAdmin();
+    const [
+      { data: dupName, error: errName },
+      { data: dupCat, error: errCat },
+      { data: subCheck, error: errSub },
+    ] = await Promise.all([
+      db.from('products').select('id').ilike('name', escapeLikePattern(name)).limit(1),
+      db.from('products').select('id').ilike('cat_number', escapeLikePattern(catNumber)).limit(1),
+      db.from('sub_categories').select('id').eq('id', subCategory).maybeSingle(),
+    ]);
 
-    // Check for existing product by catalog number (case-insensitive)
-    const existingProductByCatNumber = await Product.findOne({ catNumber: new RegExp(`^${catNumber.trim()}$`, 'i') });
-    if (existingProductByCatNumber) {
-      console.warn(`[API POST] Conflict: Product with catalog number "${catNumber}" already exists.`);
-      return NextResponse.json({ success: false, error: `A product with the catalog number "${catNumber}" already exists.` }, { status: 409 });
+    if (errName) throw errName;
+    if (errCat) throw errCat;
+    if (errSub) throw errSub;
+
+    if (dupName && dupName.length > 0) {
+      return NextResponse.json(
+        { success: false, error: `A product with the name "${name}" already exists.` },
+        { status: 409 }
+      );
+    }
+    if (dupCat && dupCat.length > 0) {
+      return NextResponse.json(
+        { success: false, error: `A product with the catalog number "${catNumber}" already exists.` },
+        { status: 409 }
+      );
+    }
+    if (!subCheck) {
+      return NextResponse.json({ success: false, error: 'Subcategory not found.' }, { status: 404 });
     }
 
     let imageUrl = '';
-    if (uploadedFile) {
-      console.log('[API POST] Image file detected, uploading to Cloudinary...');
-      const result = await cloudinary.uploader.upload(uploadedFile.filepath, {
-        folder: 'product_images',
-        public_id: `${Date.now()}-${uploadedFile.originalFilename}`,
-      });
+    if (imageFile && typeof imageFile !== 'string' && imageFile.size > 0) {
+      const buffer = Buffer.from(await imageFile.arrayBuffer());
+      const safeName = (imageFile.name || 'image').replace(/[^a-zA-Z0-9._-]/g, '_');
+      const result = await uploadBufferToCloudinary(
+        buffer,
+        'product_images',
+        `${Date.now()}-${safeName}`
+      );
       imageUrl = result.secure_url;
-      fs.unlinkSync(uploadedFile.filepath); // Clean up temp file
-      console.log('[API POST] Image uploaded:', imageUrl);
-    } else {
-      console.log('[API POST] No image file provided for new product.');
     }
 
-    // --- Robust LOGIC for handling 'stock' value for POST (Create) ---
-    let finalStockStatus = 'Instock'; // Default
-    if (typeof stock === 'string') {
-        const normalizedStock = stock.trim().toLowerCase();
-        if (normalizedStock === 'out of stock' || normalizedStock === 'outofstock') {
-            finalStockStatus = 'Out of stock';
-        } else if (normalizedStock === 'instock' || normalizedStock === 'in stock') {
-            finalStockStatus = 'Instock';
-        }
-    }
-    console.log('[API POST] Final stock status determined:', finalStockStatus);
+    const slug = await resolveUniqueProductSlug(generateSlug(name), catNumber);
+    const id = newId();
+    const finalStock = normalizeStock(stock);
 
-    const newProduct = new Product({
-      name: name.trim(),
-      slug: generateSlug(name.trim(), catNumber.trim()),
-      catNumber: catNumber.trim(),
-      chemicalName: chemicalName ? chemicalName.trim() : '',
-      casNumber: casNumber ? casNumber.trim() : '',
-      molecularFormula: molecularFormula ? molecularFormula.trim() : '',
-      molecularWeight: molecularWeight ? molecularWeight.trim() : '',
-      purity: purity ? purity.trim() : '',
-      image: imageUrl,
-      subCategory: subCategory,
-      stock: finalStockStatus, // Use the determined final stock status
-    });
+    const { data: created, error: insErr } = await db
+      .from('products')
+      .insert({
+        id,
+        name,
+        sub_category_id: subCategory,
+        slug,
+        cat_number: catNumber,
+        chemical_name: chemicalName,
+        cas_number: casNumber,
+        molecular_formula: molecularFormula,
+        molecular_weight: molecularWeight,
+        purity,
+        image: imageUrl,
+        stock: finalStock,
+      })
+      .select(PRODUCT_SELECT)
+      .single();
 
-    await newProduct.save();
-    console.log('[API POST] New product created successfully:', newProduct.name, '(ID:', newProduct._id, ')');
-
-    return NextResponse.json({ success: true, product: newProduct }, { status: 201 });
+    if (insErr) throw insErr;
+    cache.invalidateCatalog();
+    return NextResponse.json({ success: true, product: mapProductRow(created) }, { status: 201 });
   } catch (error) {
-    console.error('[API POST] Error creating product:', error);
-    return NextResponse.json({ success: false, error: error.message || 'Internal Server Error' }, { status: 500 });
-  } finally {
-      if (uploadedFile && uploadedFile.filepath) {
-          fs.unlink(uploadedFile.filepath, (err) => {
-              if (err) console.error('Error deleting temp file:', err);
-          });
-      }
+    console.error('[API POST /api/admin/products] Error creating product:', error);
+    if (isUniqueViolation(error)) {
+      return NextResponse.json({ success: false, error: 'Duplicate product slug or field.' }, { status: 409 });
+    }
+    return NextResponse.json(
+      { success: false, error: error?.message || 'Internal Server Error' },
+      { status: 500 }
+    );
   }
 }
 
 // --- PUT Request (Update Product) ---
 export async function PUT(req) {
-  let uploadedFile = null;
   try {
-    const token = await getToken({ req, secret });
+    const token = await getToken({ req, secret: getAuthSecret() });
     if (!token || !token.isAdmin) {
-      console.log('[API PUT] Unauthorized access attempt (token missing or not admin).');
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
 
-    await connectDB();
-    console.log('[API PUT] Database connected.');
-
-    const { fields, files } = await parseFormidable(req); // Note: parseFormidable now returns an object {fields, files}
-    console.log('[API PUT] Fields received from form:', fields);
-    console.log('[API PUT] Files received from form:', files);
-
-    const { id, name, catNumber, chemicalName, casNumber, molecularFormula, molecularWeight, purity, subCategory, existingImage, stock } = fields;
-    console.log('[API PUT] Destructured ID:', id);
-    console.log('[API PUT] Destructured stock value (from form):', stock); // This is what formidable returns
-    uploadedFile = files.image || null; // Ensure uploadedFile gets the image file
+    const formData = await req.formData();
+    const id = getFieldStr(formData, 'id').trim();
+    const name = getFieldStr(formData, 'name').trim();
+    const catNumber = getFieldStr(formData, 'catNumber').trim();
+    const chemicalName = getFieldStr(formData, 'chemicalName').trim();
+    const casNumber = getFieldStr(formData, 'casNumber').trim();
+    const molecularFormula = getFieldStr(formData, 'molecularFormula').trim();
+    const molecularWeight = getFieldStr(formData, 'molecularWeight').trim();
+    const purity = getFieldStr(formData, 'purity').trim();
+    const subCategory = getFieldStr(formData, 'subCategory').trim();
+    const existingImageRaw = formData.get('existingImage');
+    const existingImage = typeof existingImageRaw === 'string' ? existingImageRaw : undefined;
+    const stockRaw = formData.get('stock');
+    const imageFile = formData.get('image');
 
     if (!id) {
-      console.error('[API PUT] Error: Product ID is required for update.');
       return NextResponse.json({ success: false, error: 'Product ID is required for update.' }, { status: 400 });
     }
     if (!name || !catNumber || !subCategory) {
-      console.error('[API PUT] Error: Missing required product fields for update (name, catNumber, subCategory).');
-      return NextResponse.json({ success: false, error: 'Product name, catalog number, and subcategory are required.' }, { status: 400 });
+      return NextResponse.json(
+        { success: false, error: 'Product name, catalog number, and subcategory are required.' },
+        { status: 400 }
+      );
     }
 
-    const productToUpdate = await Product.findById(id);
-    if (!productToUpdate) {
-      console.error('[API PUT] Error: Product not found for ID:', id);
+    const db = getAsunaAdmin();
+    const { data: existing, error: curErr } = await db
+      .from('products')
+      .select('id, name, slug, cat_number, image, stock')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (curErr) throw curErr;
+    if (!existing) {
       return NextResponse.json({ success: false, error: 'Product not found.' }, { status: 404 });
     }
-    console.log('[API PUT] Product found before update:', productToUpdate.name, '(Current Stock in DB:', productToUpdate.stock, ')');
 
-    // Check for duplicate name, excluding the current product being updated
-    const existingProductByName = await Product.findOne({
-      name: new RegExp(`^${name.trim()}$`, 'i'),
-      _id: { $ne: id },
-    });
-    if (existingProductByName) {
-      console.warn(`[API PUT] Conflict: Another product with name "${name}" already exists.`);
-      return NextResponse.json({ success: false, error: `A product with the name "${name}" already exists.` }, { status: 409 });
+    const [
+      { data: dupName, error: errName },
+      { data: dupCat, error: errCat },
+      { data: subCheck, error: errSub },
+    ] = await Promise.all([
+      db.from('products').select('id').ilike('name', escapeLikePattern(name)).neq('id', id).limit(1),
+      db.from('products').select('id').ilike('cat_number', escapeLikePattern(catNumber)).neq('id', id).limit(1),
+      db.from('sub_categories').select('id').eq('id', subCategory).maybeSingle(),
+    ]);
+
+    if (errName) throw errName;
+    if (errCat) throw errCat;
+    if (errSub) throw errSub;
+
+    if (dupName && dupName.length > 0) {
+      return NextResponse.json(
+        { success: false, error: `A product with the name "${name}" already exists.` },
+        { status: 409 }
+      );
+    }
+    if (dupCat && dupCat.length > 0) {
+      return NextResponse.json(
+        { success: false, error: `A product with the catalog number "${catNumber}" already exists.` },
+        { status: 409 }
+      );
+    }
+    if (!subCheck) {
+      return NextResponse.json({ success: false, error: 'Subcategory not found.' }, { status: 404 });
     }
 
-    // Check for duplicate catalog number, excluding the current product being updated
-    const existingProductByCatNumber = await Product.findOne({
-      catNumber: new RegExp(`^${catNumber.trim()}$`, 'i'),
-      _id: { $ne: id },
-    });
-    if (existingProductByCatNumber) {
-      console.warn(`[API PUT] Conflict: Another product with catalog number "${catNumber}" already exists.`);
-      return NextResponse.json({ success: false, error: `A product with the catalog number "${catNumber}" already exists.` }, { status: 409 });
-    }
-
-    let imageUrl = existingImage || '';
-    if (uploadedFile) {
-      console.log('[API PUT] New image file detected, uploading to Cloudinary...');
-      if (productToUpdate.image) {
-        const publicId = productToUpdate.image.split('/').pop().split('.')[0];
-        if (publicId) {
-          await cloudinary.uploader.destroy(`product_images/${publicId}`);
-          console.log('[API PUT] Old image deleted from Cloudinary:', publicId);
+    let imageUrl = existingImage !== undefined ? existingImage : existing.image || '';
+    if (imageFile && typeof imageFile !== 'string' && imageFile.size > 0) {
+      if (existing.image) {
+        const oldPublicId = extractCloudinaryPublicId(existing.image, 'product_images');
+        if (oldPublicId) {
+          await cloudinary.uploader.destroy(oldPublicId).catch(() => {});
         }
       }
-      const result = await cloudinary.uploader.upload(uploadedFile.filepath, {
-        folder: 'product_images',
-        public_id: `${Date.now()}-${uploadedFile.originalFilename}`,
-      });
+      const buffer = Buffer.from(await imageFile.arrayBuffer());
+      const safeName = (imageFile.name || 'image').replace(/[^a-zA-Z0-9._-]/g, '_');
+      const result = await uploadBufferToCloudinary(
+        buffer,
+        'product_images',
+        `${Date.now()}-${safeName}`
+      );
       imageUrl = result.secure_url;
-      fs.unlinkSync(uploadedFile.filepath);
-      console.log('[API PUT] New image uploaded:', imageUrl);
     } else if (existingImage === '') {
-      console.log('[API PUT] Existing image explicitly cleared by frontend.');
-      if (productToUpdate.image) {
-        const publicId = productToUpdate.image.split('/').pop().split('.')[0];
-        if (publicId) {
-          await cloudinary.uploader.destroy(`product_images/${publicId}`);
-          console.log('[API PUT] Old image deleted from Cloudinary (explicit clear):', publicId);
+      if (existing.image) {
+        const oldPublicId = extractCloudinaryPublicId(existing.image, 'product_images');
+        if (oldPublicId) {
+          await cloudinary.uploader.destroy(oldPublicId).catch(() => {});
         }
       }
       imageUrl = '';
-    } else {
-      console.log('[API PUT] No new image, retaining existing image URL.');
     }
 
-    // Update product fields
-    productToUpdate.name = name.trim();
-    if (productToUpdate.name !== name.trim() || productToUpdate.catNumber !== catNumber.trim()) {
-        productToUpdate.slug = generateSlug(name.trim(), catNumber.trim());
-        console.log('[API PUT] Slug re-generated to:', productToUpdate.slug);
+    let nextSlug = existing.slug;
+    if (existing.name !== name || existing.cat_number !== catNumber) {
+      nextSlug = await resolveUniqueProductSlug(generateSlug(name), catNumber, id);
     }
-    productToUpdate.catNumber = catNumber.trim();
-    productToUpdate.chemicalName = chemicalName ? chemicalName.trim() : '';
-    productToUpdate.casNumber = casNumber ? casNumber.trim() : '';
-    productToUpdate.molecularFormula = molecularFormula ? molecularFormula.trim() : '';
-    productToUpdate.molecularWeight = molecularWeight ? molecularWeight.trim() : '';
-    productToUpdate.purity = purity ? purity.trim() : '';
-    productToUpdate.image = imageUrl;
-    productToUpdate.subCategory = subCategory;
 
-    // --- Robust LOGIC for handling 'stock' value for PUT (Update) ---
-    let finalStockStatus = 'Instock'; // Start with the default
-    if (typeof stock === 'string') {
-        const normalizedStock = stock.trim().toLowerCase();
-        if (normalizedStock === 'out of stock' || normalizedStock === 'outofstock') {
-            finalStockStatus = 'Out of stock';
-        } else if (normalizedStock === 'instock' || normalizedStock === 'in stock') {
-            finalStockStatus = 'Instock';
-        }
-    } else if (productToUpdate.stock) {
-        // If 'stock' from form is not a string (e.g., undefined) but product already has a stock value, retain it.
-        finalStockStatus = productToUpdate.stock;
-    }
-    productToUpdate.stock = finalStockStatus;
-    console.log('[API PUT] Product stock set to (before save):', productToUpdate.stock);
+    const finalStock = typeof stockRaw === 'string' ? normalizeStock(stockRaw) : existing.stock || 'Instock';
 
-    await productToUpdate.save();
-    console.log('[API PUT] Product saved successfully. New stock in DB should be:', productToUpdate.stock);
+    const { data: updated, error: updErr } = await db
+      .from('products')
+      .update({
+        name,
+        sub_category_id: subCategory,
+        slug: nextSlug,
+        cat_number: catNumber,
+        chemical_name: chemicalName,
+        cas_number: casNumber,
+        molecular_formula: molecularFormula,
+        molecular_weight: molecularWeight,
+        purity,
+        image: imageUrl,
+        stock: finalStock,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', id)
+      .select(PRODUCT_SELECT)
+      .single();
 
-    return NextResponse.json({ success: true, product: productToUpdate }, { status: 200 });
+    if (updErr) throw updErr;
+    cache.invalidateCatalog();
+    return NextResponse.json({ success: true, product: mapProductRow(updated) }, { status: 200 });
   } catch (error) {
-    console.error('[API PUT] Top-level error during product update:', error);
-    return NextResponse.json({ success: false, error: error.message || 'Internal Server Error' }, { status: 500 });
-  } finally {
-      if (uploadedFile && uploadedFile.filepath) {
-          fs.unlink(uploadedFile.filepath, (err) => {
-              if (err) console.error('Error deleting temp file:', err);
-          });
-      }
+    console.error('[API PUT /api/admin/products] Error during product update:', error);
+    return NextResponse.json(
+      { success: false, error: error?.message || 'Internal Server Error' },
+      { status: 500 }
+    );
   }
 }
 
 // --- DELETE Request (Delete Product) ---
 export async function DELETE(req) {
   try {
-    const token = await getToken({ req, secret });
+    const token = await getToken({ req, secret: getAuthSecret() });
     if (!token || !token.isAdmin) {
-      console.log('[API DELETE] Unauthorized access attempt (token missing or not admin).');
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
-
-    await connectDB();
-    console.log('[API DELETE] Database connected.');
 
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');
 
     if (!id) {
-      console.error('[API DELETE] Error: Product ID is required for deletion.');
       return NextResponse.json({ success: false, error: 'Product ID is required for deletion.' }, { status: 400 });
     }
 
-    const deletedProduct = await Product.findByIdAndDelete(id);
+    const db = getAsunaAdmin();
+    const { data: deleted, error: delErr } = await db
+      .from('products')
+      .delete()
+      .eq('id', id)
+      .select('id, image');
 
-    if (!deletedProduct) {
-      console.warn(`[API DELETE] Product with ID ${id} not found for deletion.`);
+    if (delErr) throw delErr;
+    if (!deleted || deleted.length === 0) {
       return NextResponse.json({ success: false, error: 'Product not found.' }, { status: 404 });
     }
 
+    const deletedProduct = deleted[0];
     if (deletedProduct.image) {
       try {
-        const publicId = deletedProduct.image.split('/').pop().split('.')[0];
+        const publicId = extractCloudinaryPublicId(deletedProduct.image, 'products');
         if (publicId) {
-          await cloudinary.uploader.destroy(`products/${publicId}`);
-          console.log('[API DELETE] Image deleted from Cloudinary:', publicId);
+          await cloudinary.uploader.destroy(publicId);
         }
       } catch (cloudError) {
         console.warn(`[API DELETE] Failed to delete Cloudinary image for product ${id}: ${cloudError.message}`);
       }
     }
-    console.log('[API DELETE] Product deleted successfully:', deletedProduct._id);
 
+    cache.invalidateCatalog();
     return NextResponse.json({ success: true, message: 'Product deleted successfully.' }, { status: 200 });
   } catch (error) {
-    console.error('[API DELETE] Error deleting product:', error);
+    console.error('[API DELETE /api/admin/products] Error deleting product:', error);
     return NextResponse.json({ success: false, error: 'Internal Server Error' }, { status: 500 });
   }
 }

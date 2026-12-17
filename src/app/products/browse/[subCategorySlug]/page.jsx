@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, Suspense } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter, useParams, useSearchParams } from 'next/navigation';
@@ -25,12 +25,13 @@ const PRODUCTS_PER_PAGE = 12;
 // Client-side memory cache for instantaneous subcategory page transitions
 const clientSubCatCache = new Map();
 
-export default function ProductsBySubCategoryPage() {
+function ProductsBySubCategoryContent() {
   const router = useRouter();
   const params = useParams();
   const searchParams = useSearchParams();
   const { subCategorySlug } = params || {};
-  const currentPage = parseInt(searchParams.get('page') || '1', 10);
+  const parsedPage = parseInt(searchParams.get('page') || '1', 10);
+  const currentPage = Number.isFinite(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
   const { addToCart, isInCart } = useEnquiryCart();
   const cacheKey = subCategorySlug ? `${subCategorySlug.toLowerCase()}_page_${currentPage}` : '';
   const initialCached = cacheKey ? clientSubCatCache.get(cacheKey) : null;
@@ -613,5 +614,19 @@ export default function ProductsBySubCategoryPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function ProductsBySubCategoryPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-[#F8FCFB]">
+          <div className="w-10 h-10 border-4 border-[#00A389]/20 border-t-[#00A389] rounded-full animate-spin" />
+        </div>
+      }
+    >
+      <ProductsBySubCategoryContent />
+    </Suspense>
   );
 }

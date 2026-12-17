@@ -9,6 +9,10 @@ const nextConfig: NextConfig = {
         hostname: 'res.cloudinary.com',
         pathname: '/**',
       },
+      {
+        protocol: 'https',
+        hostname: '**',
+      },
     ],
   },
   experimental: {
@@ -17,8 +21,8 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       {
-        source: '/products/category/stable-isotopes',
-        destination: '/products/category/reagents',
+        source: '/products/category/peptide-coupling-reagents',
+        destination: '/products/category/peptides',
         permanent: true,
       },
     ];

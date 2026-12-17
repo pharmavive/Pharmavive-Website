@@ -16,6 +16,15 @@ export interface EmailDispatchResult {
   reason?: string;
 }
 
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 /**
  * Creates and returns a nodemailer transporter if SMTP credentials are provided.
  */
@@ -86,6 +95,13 @@ Pharmavive Chemical Operations & Customer Intelligence
 https://pharmavive.com
 `.trim();
 
+  const safeName = escapeHtml(customerName);
+  const safeEmail = escapeHtml(customerEmail);
+  const safeOrg = escapeHtml(organization);
+  const safeRole = escapeHtml(professionalRole);
+  const safeDate = escapeHtml(formattedDate);
+  const safeRecipient = escapeHtml(recipient);
+
   // Polished HTML email template
   const htmlContent = `
 <!DOCTYPE html>
@@ -129,31 +145,31 @@ https://pharmavive.com
                 <tr>
                   <td style="padding:8px 0;border-bottom:1px solid #E2F0ED;">
                     <span style="font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:0.05em;display:block;margin-bottom:2px;">Full Name</span>
-                    <span style="font-size:15px;font-weight:700;color:#0E2358;">${customerName}</span>
+                    <span style="font-size:15px;font-weight:700;color:#0E2358;">${safeName}</span>
                   </td>
                 </tr>
                 <tr>
                   <td style="padding:10px 0;border-bottom:1px solid #E2F0ED;">
                     <span style="font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:0.05em;display:block;margin-bottom:2px;">Email Address</span>
-                    <a href="mailto:${customerEmail}" style="font-size:14px;font-weight:600;color:#00A389;text-decoration:none;">${customerEmail}</a>
+                    <a href="mailto:${encodeURIComponent(customerEmail)}" style="font-size:14px;font-weight:600;color:#00A389;text-decoration:none;">${safeEmail}</a>
                   </td>
                 </tr>
                 <tr>
                   <td style="padding:10px 0;border-bottom:1px solid #E2F0ED;">
                     <span style="font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:0.05em;display:block;margin-bottom:2px;">Organization / Company</span>
-                    <span style="font-size:14px;font-weight:600;color:#1E293B;">${organization}</span>
+                    <span style="font-size:14px;font-weight:600;color:#1E293B;">${safeOrg}</span>
                   </td>
                 </tr>
                 <tr>
                   <td style="padding:10px 0;border-bottom:1px solid #E2F0ED;">
                     <span style="font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:0.05em;display:block;margin-bottom:2px;">Professional Role</span>
-                    <span style="font-size:14px;font-weight:600;color:#1E293B;">${professionalRole}</span>
+                    <span style="font-size:14px;font-weight:600;color:#1E293B;">${safeRole}</span>
                   </td>
                 </tr>
                 <tr>
                   <td style="padding:10px 0 2px 0;">
                     <span style="font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:0.05em;display:block;margin-bottom:2px;">Registration Timestamp</span>
-                    <span style="font-size:13px;color:#475569;font-family:monospace;">${formattedDate}</span>
+                    <span style="font-size:13px;color:#475569;font-family:monospace;">${safeDate}</span>
                   </td>
                 </tr>
               </table>
@@ -162,7 +178,7 @@ https://pharmavive.com
               <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:8px;">
                 <tr>
                   <td align="center">
-                    <a href="mailto:${customerEmail}?subject=${encodeURIComponent('Welcome to Pharmavive - Precision Chemical Synthesis & Reference Standards')}" style="display:inline-block;padding:12px 28px;background:linear-gradient(135deg,#0E2358 0%,#0B3B3C 100%);color:#FFFFFF;text-decoration:none;font-size:13px;font-weight:700;border-radius:12px;box-shadow:0 4px 12px rgba(14,35,88,0.15);">
+                    <a href="mailto:${encodeURIComponent(customerEmail)}?subject=${encodeURIComponent('Welcome to Pharmavive - Precision Chemical Synthesis & Reference Standards')}" style="display:inline-block;padding:12px 28px;background:linear-gradient(135deg,#0E2358 0%,#0B3B3C 100%);color:#FFFFFF;text-decoration:none;font-size:13px;font-weight:700;border-radius:12px;box-shadow:0 4px 12px rgba(14,35,88,0.15);">
                       ✉️ Reply Directly to Customer
                     </a>
                   </td>
@@ -175,7 +191,7 @@ https://pharmavive.com
           <tr>
             <td style="background-color:#F8FAFC;padding:20px 32px;border-top:1px solid #E2E8F0;text-align:center;">
               <p style="margin:0 0 4px 0;font-size:11px;color:#94A3B8;">
-                This automated notification was dispatched to <strong>${recipient}</strong> upon customer signup.
+                This automated notification was dispatched to <strong>${safeRecipient}</strong> upon customer signup.
               </p>
               <p style="margin:0;font-size:11px;color:#94A3B8;">
                 © ${new Date().getFullYear()} Pharmavive Chemical Operations. All rights reserved.
@@ -258,6 +274,8 @@ export interface ContactEnquiryDetails {
   phone?: string;
   country?: string;
   message?: string;
+  serviceCategory?: string;
+  targetScale?: string;
   type?: 'contact' | 'rfq_cart' | 'service_rfq' | string;
   items?: EnquiryCompoundItem[];
   timestamp?: Date | string;
@@ -284,6 +302,8 @@ export async function sendContactEnquiryNotification(
   const organization = enquiry.organization?.trim() || 'Not specified';
   const phone = enquiry.phone?.trim() || 'Not provided';
   const country = enquiry.country?.trim() || 'Not provided';
+  const serviceCategory = enquiry.serviceCategory?.trim() || '';
+  const targetScale = enquiry.targetScale?.trim() || '';
   const message = enquiry.message?.trim() || 'No additional message provided.';
   const type = enquiry.type || 'contact';
   const items = enquiry.items || [];
@@ -315,7 +335,7 @@ Client Profile:
 • Phone:          ${phone}
 • Country:        ${country}
 • Date:           ${formattedDate}
-• Inquiry Type:   ${type}
+• Inquiry Type:   ${type}${serviceCategory ? `\n• Service:        ${serviceCategory}` : ''}${targetScale ? `\n• Target Scale:   ${targetScale}` : ''}
 `;
 
   if (items.length > 0) {
@@ -359,18 +379,18 @@ Client Profile:
               <tr style="border-bottom:1px solid #F1F5F9;">
                 <td style="padding:10px 12px;color:#94A3B8;font-weight:bold;">${idx + 1}</td>
                 <td style="padding:10px 12px;font-weight:700;color:#0E2358;">
-                  ${item.name}
-                  ${item.notes ? `<div style="font-size:11px;color:#00A389;font-weight:normal;margin-top:3px;">Note: ${item.notes}</div>` : ''}
+                  ${escapeHtml(item.name)}
+                  ${item.notes ? `<div style="font-size:11px;color:#00A389;font-weight:normal;margin-top:3px;">Note: ${escapeHtml(item.notes)}</div>` : ''}
                 </td>
                 <td style="padding:10px 12px;font-family:monospace;color:#475569;">
-                  <div>${item.catNumber || '—'}</div>
-                  <div style="color:#94A3B8;font-size:11px;">CAS: ${item.casNumber || '—'}</div>
+                  <div>${escapeHtml(item.catNumber || '—')}</div>
+                  <div style="color:#94A3B8;font-size:11px;">CAS: ${escapeHtml(item.casNumber || '—')}</div>
                 </td>
                 <td style="padding:10px 12px;color:#1E293B;font-weight:600;">
-                  ${item.quantity ? `${item.quantity} × ${item.packSize || 'Unit'}` : item.packSize || '1 Unit'}
+                  ${item.quantity ? `${escapeHtml(item.quantity)} × ${escapeHtml(item.packSize || 'Unit')}` : escapeHtml(item.packSize || '1 Unit')}
                 </td>
                 <td style="padding:10px 12px;color:#00A389;font-weight:600;">
-                  ${item.purity || 'Standard'}
+                  ${escapeHtml(item.purity || '—')}
                 </td>
               </tr>
             `
@@ -382,6 +402,21 @@ Client Profile:
     `;
   }
 
+  const safeSubject = escapeHtml(emailSubject);
+  const safeBadge = escapeHtml(badgeLabel);
+  const safeSubjectType = escapeHtml(subjectType);
+  const safeHeaderOrg = escapeHtml(organization !== 'Not specified' ? organization : clientName);
+  const safeClientName = escapeHtml(clientName);
+  const safeOrganization = escapeHtml(organization);
+  const safeClientEmail = escapeHtml(clientEmail);
+  const safePhone = escapeHtml(phone);
+  const safeCountry = escapeHtml(country);
+  const safeServiceCategory = escapeHtml(serviceCategory);
+  const safeTargetScale = escapeHtml(targetScale);
+  const safeDate = escapeHtml(formattedDate);
+  const safeMessage = escapeHtml(message);
+  const safeRecipient = escapeHtml(recipient);
+
   // HTML Email Template
   const htmlContent = `
 <!DOCTYPE html>
@@ -389,7 +424,7 @@ Client Profile:
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${emailSubject}</title>
+  <title>${safeSubject}</title>
 </head>
 <body style="margin:0;padding:0;background-color:#F2FBF8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1E293B;">
   <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F2FBF8;padding:32px 16px;">
@@ -404,13 +439,13 @@ Client Profile:
                 <tr>
                   <td>
                     <span style="display:inline-block;padding:4px 12px;background-color:rgba(0,163,137,0.2);border:1px solid rgba(0,163,137,0.4);border-radius:9999px;color:#00A389;font-size:11px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;margin-bottom:12px;">
-                      ${badgeLabel}
+                      ${safeBadge}
                     </span>
                     <h1 style="margin:0;color:#FFFFFF;font-size:24px;font-weight:800;letter-spacing:-0.02em;">
-                      ${subjectType}
+                      ${safeSubjectType}
                     </h1>
                     <p style="margin:6px 0 0 0;color:#94A3B8;font-size:13px;">
-                      Received from ${organization !== 'Not specified' ? organization : clientName} via Pharmavive Website.
+                      Received from ${safeHeaderOrg} via Pharmavive Website.
                     </p>
                   </td>
                 </tr>
@@ -425,31 +460,38 @@ Client Profile:
                 <tr>
                   <td style="padding:8px 0;border-bottom:1px solid #E2F0ED;">
                     <span style="font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:0.05em;display:block;margin-bottom:2px;">Client Full Name</span>
-                    <span style="font-size:15px;font-weight:700;color:#0E2358;">${clientName}</span>
+                    <span style="font-size:15px;font-weight:700;color:#0E2358;">${safeClientName}</span>
                   </td>
                 </tr>
                 <tr>
                   <td style="padding:10px 0;border-bottom:1px solid #E2F0ED;">
                     <span style="font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:0.05em;display:block;margin-bottom:2px;">Organization / Company</span>
-                    <span style="font-size:14px;font-weight:600;color:#1E293B;">${organization}</span>
+                    <span style="font-size:14px;font-weight:600;color:#1E293B;">${safeOrganization}</span>
                   </td>
                 </tr>
                 <tr>
                   <td style="padding:10px 0;border-bottom:1px solid #E2F0ED;">
                     <span style="font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:0.05em;display:block;margin-bottom:2px;">Contact Email</span>
-                    <a href="mailto:${clientEmail}" style="font-size:14px;font-weight:600;color:#00A389;text-decoration:none;">${clientEmail}</a>
+                    <a href="mailto:${encodeURIComponent(clientEmail)}" style="font-size:14px;font-weight:600;color:#00A389;text-decoration:none;">${safeClientEmail}</a>
                   </td>
                 </tr>
                 <tr>
                   <td style="padding:10px 0;border-bottom:1px solid #E2F0ED;">
                     <span style="font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:0.05em;display:block;margin-bottom:2px;">Phone &amp; Location</span>
-                    <span style="font-size:14px;color:#1E293B;">${phone} • ${country}</span>
+                    <span style="font-size:14px;color:#1E293B;">${safePhone} • ${safeCountry}</span>
                   </td>
                 </tr>
+                ${serviceCategory || targetScale ? `
+                <tr>
+                  <td style="padding:10px 0;border-bottom:1px solid #E2F0ED;">
+                    <span style="font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:0.05em;display:block;margin-bottom:2px;">Requested Service &amp; Scale</span>
+                    <span style="font-size:14px;font-weight:600;color:#00A389;">${safeServiceCategory || 'Custom Service'}${safeTargetScale ? ` • ${safeTargetScale}` : ''}</span>
+                  </td>
+                </tr>` : ''}
                 <tr>
                   <td style="padding:10px 0 2px 0;">
                     <span style="font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:0.05em;display:block;margin-bottom:2px;">Submission Timestamp</span>
-                    <span style="font-size:13px;color:#475569;font-family:monospace;">${formattedDate}</span>
+                    <span style="font-size:13px;color:#475569;font-family:monospace;">${safeDate}</span>
                   </td>
                 </tr>
               </table>
@@ -462,7 +504,7 @@ Client Profile:
                   Project Specifications &amp; Requirements:
                 </span>
                 <div style="background-color:#F8FAFC;border-left:4px solid #00A389;border-radius:4px;padding:16px;font-size:13px;color:#334155;line-height:1.6;white-space:pre-wrap;">
-${message}
+${safeMessage}
                 </div>
               </div>
 
@@ -470,8 +512,8 @@ ${message}
               <table width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td align="center">
-                    <a href="mailto:${clientEmail}?subject=${encodeURIComponent(`Re: ${emailSubject}`)}" style="display:inline-block;padding:13px 32px;background:linear-gradient(135deg,#0E2358 0%,#0B3B3C 100%);color:#FFFFFF;text-decoration:none;font-size:13px;font-weight:700;border-radius:12px;box-shadow:0 4px 12px rgba(14,35,88,0.15);">
-                      ✉️ Reply Directly to Client (${clientEmail})
+                    <a href="mailto:${encodeURIComponent(clientEmail)}?subject=${encodeURIComponent(`Re: ${emailSubject}`)}" style="display:inline-block;padding:13px 32px;background:linear-gradient(135deg,#0E2358 0%,#0B3B3C 100%);color:#FFFFFF;text-decoration:none;font-size:13px;font-weight:700;border-radius:12px;box-shadow:0 4px 12px rgba(14,35,88,0.15);">
+                      ✉️ Reply Directly to Client (${safeClientEmail})
                     </a>
                   </td>
                 </tr>
@@ -483,7 +525,7 @@ ${message}
           <tr>
             <td style="background-color:#F8FAFC;padding:20px 32px;border-top:1px solid #E2E8F0;text-align:center;">
               <p style="margin:0 0 4px 0;font-size:11px;color:#94A3B8;">
-                Dispatched to <strong>${recipient}</strong> from Pharmavive Web Consultation Gateway.
+                Dispatched to <strong>${safeRecipient}</strong> from Pharmavive Web Consultation Gateway.
               </p>
               <p style="margin:0;font-size:11px;color:#94A3B8;">
                 © ${new Date().getFullYear()} Pharmavive Precision Chemical Synthesis &amp; Standards.

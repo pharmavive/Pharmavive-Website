@@ -1,32 +1,48 @@
 // src/app/api/posts/route.js
 import { NextResponse } from 'next/server';
-import connectDB from '../../../lib/mongodb';
-import Post from '../../../models/Post'; // Ensure this path is correct for your Post model
+import { getAsunaAdmin } from '../../../lib/postgres';
 
 export async function GET(req) {
   try {
-    await connectDB();
-
     const { searchParams } = new URL(req.url);
-    const categoryFilter = searchParams.get('category'); // Get category filter from query params
-    const page = parseInt(searchParams.get('page') || '1');
-    const limit = parseInt(searchParams.get('limit') || '10');
+    const categoryFilter = (searchParams.get('category') || '').trim();
+    const postId = (searchParams.get('id') || '').trim();
+
+    const parsedPage = parseInt(searchParams.get('page') || '1', 10);
+    const parsedLimit = parseInt(searchParams.get('limit') || '10', 10);
+    const page = Number.isFinite(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
+    const limit = Number.isFinite(parsedLimit) && parsedLimit >= 1 ? Math.min(parsedLimit, 100) : 10;
     const skip = (page - 1) * limit;
-    const postId = searchParams.get('id'); // Added to fetch individual posts
 
-    let query = {};
+    const db = getAsunaAdmin();
+    let queryBuilder = db
+      .from('posts')
+      .select('id, title, content, category, author, image, created_at', { count: 'exact' });
+
     if (categoryFilter) {
-      query.category = categoryFilter; // Apply category filter if provided
+      queryBuilder = queryBuilder.eq('category', categoryFilter);
     }
-    if (postId) { // If an 'id' param is present, fetch a specific post
-      query._id = postId;
+    if (postId) {
+      queryBuilder = queryBuilder.eq('id', postId);
     }
 
-    const totalCount = await Post.countDocuments(query);
-    const posts = await Post.find(query)
-                            .sort({ createdAt: -1 })
-                            .skip(skip)
-                            .limit(limit);
+    const { data: rows, count, error } = await queryBuilder
+      .order('created_at', { ascending: false })
+      .range(skip, skip + limit - 1);
+
+    if (error) throw error;
+
+    const totalCount = Number(count || 0);
+    const posts = (rows || []).map((p) => ({
+      _id: p.id,
+      id: p.id,
+      title: p.title,
+      content: p.content,
+      category: p.category,
+      author: p.author || '',
+      image: p.image || '',
+      createdAt: p.created_at,
+    }));
 
     return NextResponse.json({ success: true, posts, totalCount }, { status: 200 });
   } catch (error) {

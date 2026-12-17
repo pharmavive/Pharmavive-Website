@@ -177,10 +177,12 @@ export default function ProductInfoModal({ product, onClose, onUpdateQuantity })
                     <td className="py-2.5 px-4 font-mono font-semibold text-slate-900">{product.molecularWeight}</td>
                   </tr>
                 )}
-                <tr className="bg-slate-50/40">
-                  <td className="py-2.5 px-4 font-semibold text-slate-500">Purity Standard</td>
-                  <td className="py-2.5 px-4 font-mono font-semibold text-emerald-800">{product.purity || '≥ 98.5% (HPLC)'}</td>
-                </tr>
+                {product.purity && (
+                  <tr className="bg-slate-50/40">
+                    <td className="py-2.5 px-4 font-semibold text-slate-500">Purity Standard</td>
+                    <td className="py-2.5 px-4 font-mono font-semibold text-emerald-800">{product.purity}</td>
+                  </tr>
+                )}
                 <tr>
                   <td className="py-2.5 px-4 font-semibold text-slate-500">Stock Availability</td>
                   <td className="py-2.5 px-4">

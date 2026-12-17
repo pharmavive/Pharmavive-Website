@@ -17,7 +17,7 @@ const PRESEEDED_PRODUCTS = {
       casNumber: '2751749-06-9',
       molecularFormula: 'C20H21F3N4O4S',
       molecularWeight: '470.47',
-      purity: '≥98.5% (HPLC)',
+      purity: '',
       stock: 'Instock',
       slug: 'zabedosertib-reagent-intermediate',
       subCategory: {
@@ -27,8 +27,8 @@ const PRESEEDED_PRODUCTS = {
         description: 'Zabedosertib research intermediates and reagents.',
         mainCategory: {
           _id: '685bb07bf10edd4a8ff75b56',
-          name: 'Peptide Coupling Reagents',
-          slug: 'peptide-coupling-reagents',
+          name: 'Peptides',
+          slug: 'peptides',
         },
       },
       image: '/excel_structures/excel_structure_1.png',
@@ -44,7 +44,7 @@ const PRESEEDED_PRODUCTS = {
       casNumber: '183288-46-2',
       molecularFormula: 'C13H15N3O2',
       molecularWeight: '245.28',
-      purity: '≥99.0% (HPLC)',
+      purity: '',
       stock: 'Instock',
       slug: '5-piperazin-1-yl-benzofuran-2-carboxamide',
       subCategory: {
@@ -72,7 +72,7 @@ const PRESEEDED_PRODUCTS = {
       casNumber: '112811-72-0',
       molecularFormula: 'C14H11F2NO4',
       molecularWeight: '295.24',
-      purity: '≥99.0% (HPLC)',
+      purity: '',
       stock: 'Instock',
       slug: 'moxifloxacin-difluoro-methoxy-impurity',
       subCategory: {
@@ -99,7 +99,7 @@ const PRESEEDED_PRODUCTS = {
       casNumber: '143322-56-9',
       molecularFormula: 'C21H19BrN2O3',
       molecularWeight: '427.29',
-      purity: '≥98.0% (HPLC)',
+      purity: '',
       stock: 'Instock',
       slug: 'eletriptan-bromo-indole-impurity',
       subCategory: {

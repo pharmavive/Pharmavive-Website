@@ -45,7 +45,7 @@ export default function SearchPageClient() {
     setLoading(true);
     setError('');
     try {
-      const response = await fetch(`/api/products?search=${encodeURIComponent(query)}&limit=10000`);
+      const response = await fetch(`/api/products?search=${encodeURIComponent(query)}&limit=100`);
       const data = await response.json();
 
       if (response.ok && data.success) {
@@ -64,6 +64,10 @@ export default function SearchPageClient() {
   }, []);
 
   useEffect(() => {
+    setSearchQuery(initialSearchQuery);
+  }, [initialSearchQuery]);
+
+  useEffect(() => {
     const handler = setTimeout(() => {
       if (searchQuery.length === 0 || searchQuery.length >= MIN_SEARCH_LENGTH) {
         fetchProducts(searchQuery);
@@ -72,12 +76,6 @@ export default function SearchPageClient() {
 
     return () => clearTimeout(handler);
   }, [searchQuery, fetchProducts]);
-
-  useEffect(() => {
-    if (initialSearchQuery.length >= MIN_SEARCH_LENGTH) {
-      fetchProducts(initialSearchQuery);
-    }
-  }, [initialSearchQuery, fetchProducts]);
 
   const handleCopy = async (text, id) => {
     const ok = await copyToClipboard(text);

@@ -1,21 +1,27 @@
 // src/lib/auth.ts
+import crypto from 'crypto';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import type { NextAuthOptions } from 'next-auth';
 import type { DefaultSession } from 'next-auth';
 import { findUserByEmail, verifyPassword } from './userService';
+import { getAuthSecret } from './postgres';
+
+function timingSafeEqualStr(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
 
 export const authOptions: NextAuthOptions = {
   providers: [
     CredentialsProvider({
       name: 'Credentials',
       credentials: {
-        email: { label: 'Email', type: 'text', placeholder: 'admin' },
-        password: { label: 'Password', type: 'password', placeholder: 'admin@123' },
+        email: { label: 'Email', type: 'text', placeholder: 'admin@pharmavive.com' },
+        password: { label: 'Password', type: 'password' },
       },
       async authorize(credentials) {
-        const ADMIN_USERNAME = process.env.ADMIN_USERNAME || 'admin@pharmavive.com';
-        const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
-
         if (!credentials?.email || !credentials?.password) {
           throw new Error('Missing credentials');
         }
@@ -23,42 +29,39 @@ export const authOptions: NextAuthOptions = {
         const inputEmail = credentials.email.trim();
         const inputPassword = credentials.password;
 
-        // 1. Hardcoded Administrator check
-        const isEmailMatch =
-          inputEmail.toLowerCase() === ADMIN_USERNAME.toLowerCase() ||
-          inputEmail.toLowerCase() === 'admin' ||
-          inputEmail.toLowerCase() === 'admin@pharmavive.com';
+        // 1. Environment-configured Administrator check (no hardcoded fallback passwords)
+        const envAdminUser = process.env.ADMIN_USERNAME?.trim();
+        const envAdminPass = process.env.ADMIN_PASSWORD;
 
-        const isPassMatch =
-          inputPassword === ADMIN_PASSWORD ||
-          inputPassword === 'admin123' ||
-          inputPassword === 'admin@123';
-
-        if (isEmailMatch && isPassMatch) {
-          return {
-            id: 'hardcoded_admin_id',
-            email: ADMIN_USERNAME,
-            name: 'Administrator',
-            role: 'Admin',
-            isAdmin: true,
-          };
+        if (envAdminUser && envAdminPass) {
+          const emailMatch = timingSafeEqualStr(
+            inputEmail.toLowerCase(),
+            envAdminUser.toLowerCase()
+          );
+          const passMatch = timingSafeEqualStr(inputPassword, envAdminPass);
+          if (emailMatch && passMatch) {
+            return {
+              id: 'env_admin_id',
+              email: envAdminUser,
+              name: 'Administrator',
+              role: 'Admin',
+              isAdmin: true,
+            };
+          }
         }
 
-        // 2. Registered Users Authentication (MongoDB + Fallback Store)
+        // 2. Registered Users Authentication (PostgreSQL)
         try {
           const user = await findUserByEmail(inputEmail);
-          if (user && user.password) {
-            const isMatch = verifyPassword(inputPassword, user.password);
-            if (isMatch) {
-              return {
-                id: user.id,
-                email: user.email,
-                name: user.name,
-                role: user.role || 'Customer',
-                institution: user.institution || '',
-                isAdmin: Boolean(user.isAdmin || user.role === 'Admin'),
-              };
-            }
+          if (user && user.password && verifyPassword(inputPassword, user.password)) {
+            return {
+              id: user.id,
+              email: user.email,
+              name: user.name,
+              role: user.role || 'Customer',
+              institution: user.institution || '',
+              isAdmin: Boolean(user.isAdmin || user.role?.toLowerCase() === 'admin'),
+            };
           }
         } catch (authErr) {
           console.error('[auth] Registered user verification error:', authErr);
@@ -84,7 +87,7 @@ export const authOptions: NextAuthOptions = {
     async session({ session, token }) {
       if (session.user) {
         session.user.id = token.id as string;
-        session.user.isAdmin = token.isAdmin as boolean;
+        session.user.isAdmin = Boolean(token.isAdmin);
         session.user.role = token.role as string;
         session.user.institution = token.institution as string;
       }
@@ -94,7 +97,10 @@ export const authOptions: NextAuthOptions = {
       if (url.startsWith('/')) return `${baseUrl}${url}`;
       try {
         const parsed = new URL(url);
-        if (parsed.hostname === 'localhost' || parsed.origin === baseUrl) {
+        if (parsed.origin === baseUrl) {
+          return url;
+        }
+        if (process.env.NODE_ENV !== 'production' && parsed.hostname === 'localhost') {
           return url;
         }
       } catch {
@@ -107,7 +113,7 @@ export const authOptions: NextAuthOptions = {
     process.env.NODE_ENV === 'production' &&
     Boolean(process.env.NEXTAUTH_URL?.startsWith('https://')) &&
     !process.env.NEXTAUTH_URL?.includes('localhost'),
-  secret: process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET,
+  secret: getAuthSecret(),
   pages: {
     signIn: '/admin/signin',
   },
@@ -121,7 +127,7 @@ declare module 'next-auth' {
     role?: string;
     institution?: string;
   }
-  
+
   interface Session extends DefaultSession {
     user?: {
       id?: string;

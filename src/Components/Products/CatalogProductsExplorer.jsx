@@ -29,7 +29,8 @@ const CATEGORY_TABS = [
   'API Impurity Standards',
   'Speciality Chemicals',
   'Building Blocks',
-  'Peptide Coupling Reagents',
+  'Peptides',
+  'Amino Acids',
   'Nitrosamines',
   'Stable Isotopes',
 ];
@@ -97,8 +98,10 @@ export default function CatalogProductsExplorer() {
         mapped = 'speciality-chemicals';
       } else if (activeCategory === 'Building Blocks') {
         mapped = 'building-blocks';
-      } else if (activeCategory === 'Peptide Coupling Reagents') {
-        mapped = 'peptide-coupling-reagents';
+      } else if (activeCategory === 'Peptides') {
+        mapped = 'peptides';
+      } else if (activeCategory === 'Amino Acids') {
+        mapped = 'amino-acids';
       }
       params.set('mainCategorySlug', mapped);
     }

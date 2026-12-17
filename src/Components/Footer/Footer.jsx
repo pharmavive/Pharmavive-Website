@@ -21,16 +21,38 @@ import {
 
 export default function Footer() {
   const [email, setEmail] = useState('');
+  const [subscribing, setSubscribing] = useState(false);
   const [subscribed, setSubscribed] = useState(false);
+  const [subscribeError, setSubscribeError] = useState('');
 
-  const handleSubscribe = (e) => {
+  const handleSubscribe = async (e) => {
     e.preventDefault();
-    if (email) {
+    const trimmed = email.trim();
+    if (!trimmed || subscribing) return;
+
+    setSubscribing(true);
+    setSubscribeError('');
+    try {
+      const res = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Catalog Newsletter Subscriber',
+          email: trimmed,
+          message: 'Subscribed to Pharmavive Catalog Updates & Product Releases via website footer.',
+        }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || 'Subscription failed.');
+      }
       setSubscribed(true);
-      setTimeout(() => {
-        setSubscribed(false);
-        setEmail('');
-      }, 3500);
+      setEmail('');
+      setTimeout(() => setSubscribed(false), 4000);
+    } catch (err) {
+      setSubscribeError(err.message || 'Could not subscribe right now.');
+    } finally {
+      setSubscribing(false);
     }
   };
 
@@ -204,8 +226,8 @@ export default function Footer() {
                 { label: 'APIs', href: '/products/category/api-impurity-standards' },
                 { label: 'Intermediates', href: '/products/category/building-blocks' },
                 { label: 'Specialty Chemicals', href: '/products/category/specialty-chemicals' },
-                { label: 'Amino Acids', href: '/products/category/peptide-coupling-reagents' },
-                { label: 'Peptide', href: '/products/category/peptide-coupling-reagents' },
+                { label: 'Amino Acids', href: '/products/category/amino-acids' },
+                { label: 'Peptides', href: '/products/category/peptides' },
                 { label: 'Peptide Impurity', href: '/products/category/api-impurity-standards' },
                 { label: 'Reagents', href: '/products/category/reagents' },
                 { label: 'CDMO / Custom Synthesis', href: '/synthesis' },
@@ -247,8 +269,9 @@ export default function Footer() {
                 />
                 <button
                   type="submit"
+                  disabled={subscribing}
                   aria-label="Subscribe"
-                  className="w-6 h-6 rounded-full bg-[#2DF4D7] hover:bg-white text-[#053D37] font-bold flex items-center justify-center shrink-0 shadow-xs transition-all hover:scale-105 cursor-pointer"
+                  className="w-6 h-6 rounded-full bg-[#2DF4D7] hover:bg-white text-[#053D37] font-bold flex items-center justify-center shrink-0 shadow-xs transition-all hover:scale-105 cursor-pointer disabled:opacity-60"
                 >
                   {subscribed ? <IoCheckmarkCircle size={13} /> : <IoArrowForward size={11} />}
                 </button>
@@ -256,6 +279,11 @@ export default function Footer() {
               {subscribed && (
                 <div className="text-[10px] text-[#2DF4D7] font-medium pl-2">
                   ✓ Thank you for subscribing!
+                </div>
+              )}
+              {subscribeError && (
+                <div className="text-[10px] text-rose-300 font-medium pl-2">
+                  {subscribeError}
                 </div>
               )}
             </div>
@@ -385,7 +413,7 @@ export default function Footer() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
           {/* Copyright & Tagline */}
           <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-emerald-200/70">
-            <span>© 2025 Pharmavive. All rights reserved.</span>
+            <span>© {new Date().getFullYear()} Pharmavive. All rights reserved.</span>
             <span className="hidden sm:inline text-emerald-600">|</span>
             <span className="text-[#2DF4D7] font-semibold">Bringing Science to Life</span>
           </div>

@@ -9,9 +9,9 @@ const PopularProducts = () => {
         <div className="product-label">Nitrosamines</div>
       </Link>
       
-      <Link href="/products/category/peptide-coupling-reagents" className="product-item">
+      <Link href="/products/category/peptides" className="product-item">
         <img src='sq5.jpeg' alt="Popular product 5" />
-        <div className="product-label">Peptide Coupling Reagents</div>
+        <div className="product-label">Peptides</div>
       </Link>
 
       <Link href="/products/category/cdmo" className="product-item">

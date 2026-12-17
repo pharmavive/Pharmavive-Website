@@ -465,7 +465,7 @@ export default function FroxyAssistant() {
           sender: 'froxy',
           text: "Pharmavive supplies over **4,800+ pharmaceutical impurity reference standards**, working standards, and isotope-labeled compounds.\n\n• Each standard is synthesized under strict quality controls and dispatched with comprehensive analytical dossiers (**1H/13C-NMR**, **HPLC Purity ≥ 98%**, **LC-MS/MS**).\n\nHere is an example reference standard from our active catalog:",
           compoundCard: featured,
-          actionButton: { label: 'Explore All 4,800+ Impurity Standards', href: '/products/browse/api-impurity-standards' },
+          actionButton: { label: 'Explore All 4,800+ Impurity Standards', href: '/products/category/api-impurity-standards' },
           quickChips: [
             { label: 'Metformin Hydrochloride', query: 'Metformin Hydrochloride' },
             { label: 'Rosuvastatin Calcium', query: 'Rosuvastatin Calcium' },
@@ -549,7 +549,7 @@ export default function FroxyAssistant() {
 
   const handleChipClick = (chip) => {
     if (chip.action === 'whatsapp') {
-      window.open('https://wa.me/919999999999?text=Hello%20Pharmavive%2C%20I%20need%20assistance%20with%20chemical%20synthesis%20or%20standards.', '_blank');
+      window.open('https://wa.me/916302616273?text=Hello%20Pharmavive%2C%20I%20need%20assistance%20with%20chemical%20synthesis%20or%20standards.', '_blank');
     } else if (chip.action === 'email') {
       window.location.href = 'mailto:info.pharmavive@gmail.com?subject=Pharmavive%20Chemical%20Inquiry%20via%20Froxy';
     } else if (chip.query) {
@@ -812,7 +812,7 @@ export default function FroxyAssistant() {
                         {m.contactEscalation && (
                           <div className="pt-2 border-t border-slate-100 flex items-center gap-2">
                             <a
-                              href="https://wa.me/919999999999?text=Hello%20Pharmavive%2C%20I%20need%20assistance%20with%20chemical%20synthesis."
+                              href="https://wa.me/916302616273?text=Hello%20Pharmavive%2C%20I%20need%20assistance%20with%20chemical%20synthesis."
                               target="_blank"
                               rel="noreferrer"
                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#25D366]/15 hover:bg-[#25D366]/25 text-[#15803D] font-semibold text-[11px] transition-colors"

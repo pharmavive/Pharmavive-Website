@@ -41,15 +41,14 @@ export async function PUT(req: Request) {
       );
     }
 
-    // Verify current password
-    if (user.password && !verifyPassword(currentPassword, user.password)) {
+    // Require existing password hash and verify strictly
+    if (!user.password || !verifyPassword(String(currentPassword), user.password)) {
       return NextResponse.json(
         { success: false, error: 'Current password is incorrect. Please re-enter.' },
         { status: 400 }
       );
     }
 
-    // Update password with secure PBKDF2 hash
     const ok = await updateUserPassword(email, newPassword);
 
     if (!ok) {

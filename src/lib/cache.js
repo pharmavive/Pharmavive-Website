@@ -1,6 +1,6 @@
 /**
  * High-performance, lightweight in-memory TTL cache for server-side API routes.
- * Avoids repeated network roundtrips to MongoDB for high-frequency read queries.
+ * Avoids repeated network roundtrips to PostgreSQL for high-frequency read queries.
  */
 
 class MemoryCache {
@@ -34,6 +34,19 @@ class MemoryCache {
 
   del(key) {
     this.store.delete(key);
+  }
+
+  invalidateCatalog() {
+    for (const key of this.store.keys()) {
+      if (
+        key.startsWith('main_cat_') ||
+        key.startsWith('subcats_') ||
+        key.startsWith('prods_') ||
+        key.startsWith('single_prod_')
+      ) {
+        this.store.delete(key);
+      }
+    }
   }
 
   clear() {

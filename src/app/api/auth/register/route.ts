@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server';
-import { findUserByEmail, saveUser } from '../../../../lib/userService';
+import { createUser, findUserByEmail } from '../../../../lib/userService';
 import { sendNewCustomerNotification } from '../../../../lib/email';
+import { isUniqueViolation } from '../../../../lib/postgres';
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { name, email, password, institution, role } = body || {};
+    const { name, email, password, institution } = body || {};
 
     if (!name || !email || !password) {
       return NextResponse.json(
@@ -21,48 +22,54 @@ export async function POST(req: Request) {
       );
     }
 
-    if (password.length < 6) {
+    if (typeof password !== 'string' || password.length < 6) {
       return NextResponse.json(
         { success: false, error: 'Password must be at least 6 characters.' },
         { status: 400 }
       );
     }
 
-    const cleanName = name.trim();
+    const cleanName = String(name).trim();
     const cleanEmail = email.toLowerCase().trim();
     const cleanInstitution = typeof institution === 'string' ? institution.trim() : '';
-    const cleanRole = typeof role === 'string' && role.trim() ? role.trim() : 'Customer';
 
-    // Check if user already exists (if so, update password and details seamlessly)
+    // Prevent account takeover: reject duplicate registrations instead of overwriting
     const existingUser = await findUserByEmail(cleanEmail);
-    const isUpdate = Boolean(existingUser);
+    if (existingUser) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'An account with this email already exists. Please sign in instead.',
+        },
+        { status: 409 }
+      );
+    }
 
-    // Save/update user with hashed password (handles both MongoDB and local persistent store)
-    const savedUser = await saveUser({
+    // Always force role to 'Customer' during public registration
+    const savedUser = await createUser({
       name: cleanName,
       email: cleanEmail,
-      password: password,
+      password,
       institution: cleanInstitution,
-      role: cleanRole,
     });
 
-    // Dispatch admin notification email to info.pharmavive@gmail.com
-    sendNewCustomerNotification({
-      name: cleanName,
-      email: cleanEmail,
-      institution: cleanInstitution,
-      role: cleanRole,
-      timestamp: new Date(),
-    }).catch((emailErr) => {
+    // Await admin notification email so serverless/container hosts do not drop it
+    try {
+      await sendNewCustomerNotification({
+        name: cleanName,
+        email: cleanEmail,
+        institution: cleanInstitution,
+        role: savedUser.role || 'Customer',
+        timestamp: new Date(),
+      });
+    } catch (emailErr) {
       console.error('[Register API] Failed to dispatch admin notification email:', emailErr);
-    });
+    }
 
     return NextResponse.json(
       {
         success: true,
-        message: isUpdate
-          ? 'Account credentials updated successfully! You can now log in.'
-          : 'Account registered successfully! Welcome to Pharmavive.',
+        message: 'Account registered successfully! Welcome to Pharmavive.',
         user: {
           id: savedUser.id,
           name: savedUser.name,
@@ -71,9 +78,18 @@ export async function POST(req: Request) {
           role: savedUser.role,
         },
       },
-      { status: isUpdate ? 200 : 201 }
+      { status: 201 }
     );
   } catch (error: unknown) {
+    if (isUniqueViolation(error)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'An account with this email already exists. Please sign in instead.',
+        },
+        { status: 409 }
+      );
+    }
     const errorMessage = error instanceof Error ? error.message : 'Internal server error.';
     console.error('Registration error:', errorMessage);
     return NextResponse.json(

@@ -289,10 +289,6 @@ export default function PopularCompoundsGrid() {
                       <span className="text-slate-400 font-sans">Molecular Weight</span>
                       <span className="font-semibold text-slate-700">{comp.mw}</span>
                     </div>
-                    <div className="flex items-center justify-between text-slate-500 font-mono">
-                      <span className="text-slate-400 font-sans">Purity</span>
-                      <span className="font-semibold text-[#00A389]">{comp.purity}</span>
-                    </div>
                   </div>
                 </div>
 

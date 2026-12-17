@@ -309,9 +309,9 @@ export default function EnquiryCartDrawer() {
 
                 {submitted ? (
                   <div className="p-6 rounded-2xl bg-emerald-50 border border-emerald-200 text-center space-y-2">
-                    <p className="text-emerald-800 font-semibold text-sm">Quotation Request Prepared!</p>
+                    <p className="text-emerald-800 font-semibold text-sm">Quotation Request Submitted!</p>
                     <p className="text-xs text-emerald-700">
-                      Your email client has been launched with the complete chemical dossier and specification details.
+                      Your chemical dossier enquiry has been sent to our sales and synthesis team.
                     </p>
                   </div>
                 ) : (

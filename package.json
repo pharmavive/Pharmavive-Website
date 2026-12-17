@@ -10,11 +10,9 @@
     "lint": "next lint"
   },
   "dependencies": {
+    "@asuna-in/js": "^0.1.0",
     "cloudinary": "^2.7.0",
-    "formidable": "^3.5.4",
     "geist": "^1.4.2",
-    "mongodb": "^6.17.0",
-    "mongoose": "^8.16.0",
     "next": "^15.5.25",
     "next-auth": "^4.24.11",
     "nodemailer": "^6.10.1",

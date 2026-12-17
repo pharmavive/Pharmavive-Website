@@ -1,93 +1,44 @@
 // src/app/api/admin/posts/route.js
 import { NextResponse } from 'next/server';
 import { getToken } from 'next-auth/jwt';
-import formidable from 'formidable';
-import { v2 as cloudinary } from 'cloudinary';
-import { Readable } from 'stream';
-import fs from 'fs';
+import cloudinary, { uploadBufferToCloudinary } from '../../../../lib/cloudinary';
+import { getAsunaAdmin, newId, getAuthSecret, extractCloudinaryPublicId } from '../../../../lib/postgres';
 
-import connectDB from '../../../../lib/mongodb';
-import Post from '../../../../models/Post';
-
-const secret = process.env.NEXTAUTH_SECRET;
-
-// Configure Cloudinary
-cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET,
-  secure: true,
-});
-
-export const config = {
-  api: {
-    bodyParser: false,
-  },
-};
-
-async function streamToBuffer(stream) {
-  return new Promise((resolve, reject) => {
-    const chunks = [];
-    stream.on('data', (chunk) => chunks.push(chunk));
-    stream.on('end', () => resolve(Buffer.concat(chunks)));
-    stream.on('error', reject);
-  });
+function mapPostRow(p) {
+  return {
+    _id: p.id,
+    id: p.id,
+    title: p.title,
+    content: p.content,
+    category: p.category,
+    author: p.author || '',
+    image: p.image || '',
+    createdAt: p.created_at,
+  };
 }
 
-async function parseFormidable(req) {
-  const form = formidable({});
-  const requestBuffer = Buffer.from(await req.arrayBuffer());
-  const nodeReadableStream = new Readable();
-  nodeReadableStream.push(requestBuffer);
-  nodeReadableStream.push(null);
-
-  const formidableReq = Object.assign(nodeReadableStream, {
-    headers: Object.fromEntries(req.headers),
-    method: req.method,
-    url: req.url,
-    on: nodeReadableStream.on.bind(nodeReadableStream),
-    pipe: nodeReadableStream.pipe.bind(nodeReadableStream),
-    read: nodeReadableStream.read.bind(nodeReadableStream),
-    pause: nodeReadableStream.pause.bind(nodeReadableStream),
-    resume: nodeReadableStream.resume.bind(nodeReadableStream),
-    _readableState: nodeReadableStream._readableState || { highWaterMark: 16 * 1024 },
-  });
-
-  return new Promise((resolve, reject) => {
-    form.parse(formidableReq, (err, fields, files) => {
-      if (err) {
-        console.error('Formidable parse error:', err);
-        return reject(err);
-      }
-      const singleValueFields = {};
-      for (const key in fields) {
-        if (Array.isArray(fields[key])) {
-          singleValueFields[key] = fields[key][0];
-        } else {
-          singleValueFields[key] = fields[key];
-        }
-      }
-      return resolve([singleValueFields, files]);
-    });
-  });
+function getFieldStr(formData, key) {
+  const v = formData.get(key);
+  return typeof v === 'string' ? v : '';
 }
 
-// GET: Fetch posts (Admin only for full list)
+// GET: Fetch posts (Admin only)
 export async function GET(req) {
   try {
-    const token = await getToken({ req, secret });
-    // This GET endpoint is only for admin to list/manage posts, so auth is required
+    const token = await getToken({ req, secret: getAuthSecret() });
     if (!token || !token.isAdmin) {
-      console.log('[GET /api/admin/posts] Unauthorized access attempt (token missing or not admin).');
-      console.log('  Token:', token ? 'Present' : 'Missing');
-      if (token) console.log('  Token isAdmin:', token.isAdmin);
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
 
-    await connectDB();
+    const db = getAsunaAdmin();
+    const { data: rows, error } = await db
+      .from('posts')
+      .select('id, title, content, category, author, image, created_at')
+      .order('created_at', { ascending: false })
+      .limit(1000);
 
-    const posts = await Post.find({}).sort({ createdAt: -1 });
-    return NextResponse.json({ success: true, posts }, { status: 200 });
+    if (error) throw error;
+    return NextResponse.json({ success: true, posts: (rows || []).map(mapPostRow) }, { status: 200 });
   } catch (error) {
     console.error('Error fetching posts:', error);
     return NextResponse.json({ success: false, error: 'Internal Server Error' }, { status: 500 });
@@ -96,203 +47,171 @@ export async function GET(req) {
 
 // POST: Add a new post (Admin only)
 export async function POST(req) {
-  let uploadedFile = null;
   try {
-    const token = await getToken({ req, secret });
-    console.log('[POST /api/admin/posts] Attempting to create new post.');
-    console.log('  Token received by API:', token ? 'Present' : 'Missing');
-    if (token) console.log('  Token isAdmin property:', token.isAdmin);
-
+    const token = await getToken({ req, secret: getAuthSecret() });
     if (!token || !token.isAdmin) {
-      console.log('[POST /api/admin/posts] Unauthorized: Token missing or not admin.');
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
 
-    await connectDB();
-    console.log('[POST /api/admin/posts] Database connected.');
+    const formData = await req.formData();
+    const title = getFieldStr(formData, 'title').trim();
+    const content = getFieldStr(formData, 'content').trim();
+    const category = getFieldStr(formData, 'category').trim();
+    const author = getFieldStr(formData, 'author').trim();
+    const imageFile = formData.get('image');
 
-    const [fields, files] = await parseFormidable(req);
-    console.log('[POST /api/admin/posts] Form parsed. Fields:', fields);
-    uploadedFile = files.image ? files.image[0] : null;
-
-    const { title, content, category, author } = fields;
-
-    if (!title || !content || !category || !uploadedFile) {
-      console.log('[POST /api/admin/posts] Missing required fields or image.');
-      return NextResponse.json({ success: false, error: 'Title, content, category, and image are required.' }, { status: 400 });
+    if (!title || !content || !category || !imageFile || typeof imageFile === 'string' || imageFile.size === 0) {
+      return NextResponse.json(
+        { success: false, error: 'Title, content, category, and image are required.' },
+        { status: 400 }
+      );
     }
 
-    let imageUrl = '';
-    const fileReadStream = fs.createReadStream(uploadedFile.filepath);
-    const buffer = await streamToBuffer(fileReadStream);
-    const result = await new Promise((resolve, reject) => {
-      cloudinary.uploader.upload_stream(
-        { folder: 'posts' },
-        (error, result) => {
-          if (error) return reject(error);
-          resolve(result);
-        }
-      ).end(buffer);
-    });
-    imageUrl = result.secure_url;
-    console.log('[POST /api/admin/posts] Image uploaded to Cloudinary:', imageUrl);
+    const buffer = Buffer.from(await imageFile.arrayBuffer());
+    const result = await uploadBufferToCloudinary(buffer, 'posts');
+    const imageUrl = result.secure_url;
 
-    const newPost = new Post({
-      title,
-      content,
-      category,
-      author,
-      image: imageUrl,
-    });
+    const id = newId();
+    const db = getAsunaAdmin();
+    const { data: created, error } = await db
+      .from('posts')
+      .insert({
+        id,
+        title,
+        content,
+        category,
+        author,
+        image: imageUrl,
+      })
+      .select('id, title, content, category, author, image, created_at')
+      .single();
 
-    await newPost.save();
-    console.log('[POST /api/admin/posts] New post saved successfully:', newPost._id);
-
-    return NextResponse.json({ success: true, post: newPost }, { status: 201 });
+    if (error) throw error;
+    return NextResponse.json({ success: true, post: mapPostRow(created) }, { status: 201 });
   } catch (error) {
     console.error('[POST /api/admin/posts] Error adding post:', error);
-    if (error.name === 'ValidationError') {
-      return NextResponse.json({ success: false, error: error.message }, { status: 400 });
-    }
     return NextResponse.json({ success: false, error: 'Internal Server Error' }, { status: 500 });
-  } finally {
-      if (uploadedFile && uploadedFile.filepath) {
-          fs.unlink(uploadedFile.filepath, (err) => {
-              if (err) console.error('Error deleting temp file:', err);
-          });
-      }
   }
 }
 
 // PUT: Update an existing post (Admin only)
-export async function PUT(req) { // <--- ENSURE THIS IS PRESENT AND CORRECTLY SPELLED
-  let uploadedFile = null;
+export async function PUT(req) {
   try {
-    const token = await getToken({ req, secret });
-    console.log('[PUT /api/admin/posts] Attempting to update post.');
-    console.log('  Token received by API:', token ? 'Present' : 'Missing');
-    if (token) console.log('  Token isAdmin property:', token.isAdmin);
-
+    const token = await getToken({ req, secret: getAuthSecret() });
     if (!token || !token.isAdmin) {
-      console.log('[PUT /api/admin/posts] Unauthorized: Token missing or not admin.');
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
 
-    await connectDB();
-    console.log('[PUT /api/admin/posts] Database connected.');
-
-    const [fields, files] = await parseFormidable(req);
-    console.log('[PUT /api/admin/posts] Form parsed. Fields:', fields);
-
-    const { id, title, content, category, author, existingImage } = fields;
-    uploadedFile = files.image ? files.image[0] : null;
+    const formData = await req.formData();
+    const id = getFieldStr(formData, 'id').trim();
+    const titleRaw = formData.get('title');
+    const contentRaw = formData.get('content');
+    const categoryRaw = formData.get('category');
+    const authorRaw = formData.get('author');
+    const existingImageRaw = formData.get('existingImage');
+    const existingImage = typeof existingImageRaw === 'string' ? existingImageRaw : undefined;
+    const imageFile = formData.get('image');
 
     if (!id) {
-      console.log('[PUT /api/admin/posts] Missing post ID for update.');
       return NextResponse.json({ success: false, error: 'Post ID is required for update.' }, { status: 400 });
     }
 
-    const postToUpdate = await Post.findById(id);
-    if (!postToUpdate) {
-      console.log('[PUT /api/admin/posts] Post not found for ID:', id);
+    const db = getAsunaAdmin();
+    const { data: existing, error: exErr } = await db
+      .from('posts')
+      .select('id, title, content, category, author, image, created_at')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (exErr) throw exErr;
+    if (!existing) {
       return NextResponse.json({ success: false, error: 'Post not found.' }, { status: 404 });
     }
 
-    if (title !== undefined) postToUpdate.title = title;
-    if (content !== undefined) postToUpdate.content = content;
-    if (category !== undefined) postToUpdate.category = category;
-    if (author !== undefined) postToUpdate.author = author;
+    const nextTitle = typeof titleRaw === 'string' ? titleRaw.trim() : existing.title;
+    const nextContent = typeof contentRaw === 'string' ? contentRaw.trim() : existing.content;
+    const nextCategory = typeof categoryRaw === 'string' ? categoryRaw.trim() : existing.category;
+    const nextAuthor = typeof authorRaw === 'string' ? authorRaw.trim() : existing.author;
 
-    let newImageUrl = existingImage;
-
-    if (uploadedFile) {
-      console.log('[PUT /api/admin/posts] New image uploaded. Processing...');
-      const fileReadStream = fs.createReadStream(uploadedFile.filepath);
-      const buffer = await streamToBuffer(fileReadStream);
-      const result = await new Promise((resolve, reject) => {
-        cloudinary.uploader.upload_stream(
-          { folder: 'posts' },
-          (error, result) => {
-            if (error) return reject(error);
-            resolve(result);
-          }
-        ).end(buffer);
-      });
+    let newImageUrl = existingImage !== undefined ? existingImage : existing.image || '';
+    if (imageFile && typeof imageFile !== 'string' && imageFile.size > 0) {
+      const buffer = Buffer.from(await imageFile.arrayBuffer());
+      const result = await uploadBufferToCloudinary(buffer, 'posts');
       newImageUrl = result.secure_url;
 
-      if (postToUpdate.image) {
-        console.log('[PUT /api/admin/posts] Deleting old image from Cloudinary:', postToUpdate.image);
-        const publicId = postToUpdate.image.split('/').pop().split('.')[0];
-        await cloudinary.uploader.destroy(`posts/${publicId}`).catch(e => console.warn("Failed to delete old image from Cloudinary:", e.message));
+      if (existing.image) {
+        const publicId = extractCloudinaryPublicId(existing.image, 'posts');
+        if (publicId) {
+          await cloudinary.uploader.destroy(publicId).catch(() => {});
+        }
       }
-    } else if (existingImage === '' && postToUpdate.image) {
-        console.log('[PUT /api/admin/posts] Existing image removed. Deleting from Cloudinary:', postToUpdate.image);
-        const publicId = postToUpdate.image.split('/').pop().split('.')[0];
-        await cloudinary.uploader.destroy(`posts/${publicId}`).catch(e => console.warn("Failed to delete old image from Cloudinary:", e.message));
-        newImageUrl = '';
+    } else if (existingImage === '' && existing.image) {
+      const publicId = extractCloudinaryPublicId(existing.image, 'posts');
+      if (publicId) {
+        await cloudinary.uploader.destroy(publicId).catch(() => {});
+      }
+      newImageUrl = '';
     }
-    postToUpdate.image = newImageUrl;
-    console.log('[PUT /api/admin/posts] Image URL updated to:', postToUpdate.image);
 
-    await postToUpdate.save();
-    console.log('[PUT /api/admin/posts] Post updated successfully:', postToUpdate._id);
+    const { data: updated, error: updErr } = await db
+      .from('posts')
+      .update({
+        title: nextTitle,
+        content: nextContent,
+        category: nextCategory,
+        author: nextAuthor,
+        image: newImageUrl,
+      })
+      .eq('id', id)
+      .select('id, title, content, category, author, image, created_at')
+      .single();
 
-    return NextResponse.json({ success: true, post: postToUpdate }, { status: 200 });
+    if (updErr) throw updErr;
+    return NextResponse.json({ success: true, post: mapPostRow(updated) }, { status: 200 });
   } catch (error) {
     console.error('[PUT /api/admin/posts] Error updating post:', error);
-    if (error.name === 'ValidationError') {
-      return NextResponse.json({ success: false, error: error.message }, { status: 400 });
-    }
     return NextResponse.json({ success: false, error: 'Internal Server Error' }, { status: 500 });
-  } finally {
-      if (uploadedFile && uploadedFile.filepath) {
-          fs.unlink(uploadedFile.filepath, (err) => {
-              if (err) console.error('Error deleting temp file:', err);
-          });
-      }
   }
 }
 
 // DELETE: Delete a post (Admin only)
 export async function DELETE(req) {
   try {
-    const token = await getToken({ req, secret });
-    console.log('[DELETE /api/admin/posts] Attempting to delete post.');
-    console.log('  Token received by API:', token ? 'Present' : 'Missing');
-    if (token) console.log('  Token isAdmin property:', token.isAdmin);
-
+    const token = await getToken({ req, secret: getAuthSecret() });
     if (!token || !token.isAdmin) {
-      console.log('[DELETE /api/admin/posts] Unauthorized: Token missing or not admin.');
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
-
-    await connectDB();
-    console.log('[DELETE /api/admin/posts] Database connected.');
 
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');
 
     if (!id) {
-      console.log('[DELETE /api/admin/posts] Missing post ID for deletion.');
       return NextResponse.json({ success: false, error: 'Post ID is required for deletion.' }, { status: 400 });
     }
 
-    const deletedPost = await Post.findByIdAndDelete(id);
-    if (!deletedPost) {
-      console.log('[DELETE /api/admin/posts] Post not found for ID:', id);
+    const db = getAsunaAdmin();
+    const { data: deleted, error: delErr } = await db
+      .from('posts')
+      .delete()
+      .eq('id', id)
+      .select('id, image');
+
+    if (delErr) throw delErr;
+    if (!deleted || deleted.length === 0) {
       return NextResponse.json({ success: false, error: 'Post not found.' }, { status: 404 });
     }
 
+    const deletedPost = deleted[0];
     if (deletedPost.image) {
-      console.log('[DELETE /api/admin/posts] Deleting image from Cloudinary:', deletedPost.image);
       try {
-        const publicId = deletedPost.image.split('/').pop().split('.')[0];
-        await cloudinary.uploader.destroy(`posts/${publicId}`);
+        const publicId = extractCloudinaryPublicId(deletedPost.image, 'posts');
+        if (publicId) {
+          await cloudinary.uploader.destroy(publicId);
+        }
       } catch (cloudError) {
         console.warn(`Failed to delete Cloudinary image for post ${id}: ${cloudError.message}`);
       }
     }
-    console.log('[DELETE /api/admin/posts] Post deleted successfully:', deletedPost._id);
 
     return NextResponse.json({ success: true, message: 'Post deleted successfully.' }, { status: 200 });
   } catch (error) {

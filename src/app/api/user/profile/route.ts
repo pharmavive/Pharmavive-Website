@@ -29,7 +29,7 @@ export async function GET() {
           phone: '',
           country: '',
           isAdmin: session.user.isAdmin || false,
-        }
+        },
       });
     }
 
@@ -46,7 +46,7 @@ export async function GET() {
         isAdmin: user.isAdmin || false,
         createdAt: user.createdAt,
         updatedAt: user.updatedAt,
-      }
+      },
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to retrieve profile.';
@@ -66,7 +66,7 @@ export async function PUT(req: Request) {
     }
 
     const body = await req.json();
-    const { name, institution, role, phone, country } = body || {};
+    const { name, institution, phone, country } = body || {};
 
     if (!name || typeof name !== 'string' || !name.trim()) {
       return NextResponse.json(
@@ -75,10 +75,10 @@ export async function PUT(req: Request) {
       );
     }
 
+    // Never accept role/isAdmin from client payload
     const updated = await updateUserProfile(session.user.email, {
       name: name.trim(),
       institution: typeof institution === 'string' ? institution.trim() : '',
-      role: typeof role === 'string' ? role.trim() : 'Customer',
       phone: typeof phone === 'string' ? phone.trim() : '',
       country: typeof country === 'string' ? country.trim() : '',
     });
@@ -86,16 +86,18 @@ export async function PUT(req: Request) {
     return NextResponse.json({
       success: true,
       message: 'Profile updated successfully.',
-      user: updated ? {
-        id: updated.id,
-        name: updated.name,
-        email: updated.email,
-        institution: updated.institution || '',
-        role: updated.role || 'Customer',
-        phone: updated.phone || '',
-        country: updated.country || '',
-        isAdmin: updated.isAdmin || false,
-      } : null,
+      user: updated
+        ? {
+            id: updated.id,
+            name: updated.name,
+            email: updated.email,
+            institution: updated.institution || '',
+            role: updated.role || 'Customer',
+            phone: updated.phone || '',
+            country: updated.country || '',
+            isAdmin: updated.isAdmin || false,
+          }
+        : null,
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to update profile.';

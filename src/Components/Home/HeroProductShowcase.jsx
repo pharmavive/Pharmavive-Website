@@ -266,9 +266,9 @@ export default function HeroProductShowcase() {
           {compound.structureSvg}
         </div>
 
-        {/* Purity Guarantee Tag */}
+        {/* Grade Tag */}
         <div className="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full bg-white/90 backdrop-blur-xs border border-[#00A389]/40 text-[#00A389] text-[10px] font-mono font-bold shadow-2xs">
-          Purity: {compound.purity}
+          Certified Standard
         </div>
 
         {/* Formula Badge Bottom Left */}
@@ -280,8 +280,8 @@ export default function HeroProductShowcase() {
       {/* Chemical Metrics Grid (3 Pillars) */}
       <div className="grid grid-cols-3 gap-2 py-2">
         <div className="p-2.5 rounded-xl bg-[#F8FDFA] border border-[#E2E8F0]/80 text-center">
-          <div className="text-[10px] font-mono uppercase text-[#64748B] font-semibold">Purity</div>
-          <div className="text-xs sm:text-sm font-extrabold text-[#00A389] mt-0.5">{compound.purity}</div>
+          <div className="text-[10px] font-mono uppercase text-[#64748B] font-semibold">CAS No</div>
+          <div className="text-xs sm:text-sm font-extrabold text-[#00A389] mt-0.5 truncate">{compound.casNumber}</div>
           <div className="text-[9px] text-slate-400 truncate">{compound.technique.split(' ')[0]}</div>
         </div>
 

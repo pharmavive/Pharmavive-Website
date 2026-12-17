@@ -1,18 +1,15 @@
 // src/app/api/sub-categories/route.js
 import { NextResponse } from 'next/server';
-import connectDB from '../../../lib/mongodb';
-import SubCategory from '../../../models/SubCategory';
-import MainCategory from '../../../models/MainCategory';
+import { getAsunaAdmin, resolveMainCategorySlug } from '../../../lib/postgres';
 import cache from '../../../lib/cache';
 
-// GET: Fetch subcategories (optionally filtered by mainCategorySlug or by subcategory slug directly) for public display
+// GET: Fetch subcategories (optionally filtered by mainCategorySlug or by slug directly) for public display
 export async function GET(req) {
   try {
     const { searchParams } = new URL(req.url);
     const mainCategorySlug = searchParams.get('mainCategorySlug');
     const subCategorySlug = searchParams.get('slug');
 
-    // Check in-memory cache first
     const cacheKey = `subcats_${(mainCategorySlug || '').toLowerCase()}_${(subCategorySlug || '').toLowerCase()}`;
     const cachedData = cache.get(cacheKey);
     if (cachedData) {
@@ -25,60 +22,57 @@ export async function GET(req) {
       });
     }
 
-    await connectDB();
+    const db = getAsunaAdmin();
+    const { data, error } = await db
+      .from('sub_categories')
+      .select('id, name, slug, description, main_category:main_categories!inner(id, name, slug)')
+      .order('name', { ascending: true })
+      .limit(1000);
 
-    let query = {};
+    if (error) throw error;
 
-    if (subCategorySlug) {
-      const cleanSubSlug = subCategorySlug.replace(/-impurities$/i, '');
-      query.$or = [
-        { slug: subCategorySlug },
-        { slug: cleanSubSlug },
-        { name: new RegExp(`^${cleanSubSlug.replace(/-/g, ' ')}$`, 'i') },
-        { name: new RegExp(`^${subCategorySlug.replace(/-/g, ' ')}$`, 'i') }
-      ];
-    } else if (mainCategorySlug) {
-      const CATEGORY_ALIASES = {
-        'impurities': 'api-impurity-standards',
-        'api-impurities': 'api-impurity-standards',
-        'apis': 'api-impurity-standards',
-        'pharmaceuticals': 'api-impurity-standards',
-        'specialty-chemicals': 'speciality-chemicals',
-        'intermediates': 'building-blocks',
-        'reagents': 'peptide-coupling-reagents',
-        'custom-synthesis': 'cdmo',
-      };
-      const mappedMainSlug = CATEGORY_ALIASES[mainCategorySlug.toLowerCase()] || mainCategorySlug;
+    let rows = Array.isArray(data) ? data : [];
 
-      const mainCategory = await MainCategory.findOne({
-        $or: [
-          { slug: mainCategorySlug },
-          { slug: mappedMainSlug },
-          { name: new RegExp(`^${mainCategorySlug.replace(/-/g, ' ')}$`, 'i') },
-          { name: new RegExp(`^${mappedMainSlug.replace(/-/g, ' ')}$`, 'i') }
-        ]
-      }).lean();
-
-      if (mainCategory) {
-        query.mainCategory = mainCategory._id;
-      } else {
-        return NextResponse.json({ success: true, subCategories: [] }, { status: 200 });
-      }
+    if (subCategorySlug && subCategorySlug.trim()) {
+      const cleanRaw = subCategorySlug.trim().toLowerCase();
+      const cleanSubSlug = cleanRaw.replace(/-impurities$/i, '');
+      const nameA = cleanSubSlug.replace(/-/g, ' ');
+      const nameB = cleanRaw.replace(/-/g, ' ');
+      rows = rows.filter((r) => {
+        const s = (r.slug || '').toLowerCase();
+        const n = (r.name || '').toLowerCase();
+        return s === cleanRaw || s === cleanSubSlug || n === nameA || n === nameB;
+      });
+    } else if (mainCategorySlug && mainCategorySlug.trim()) {
+      const rawMain = mainCategorySlug.trim().toLowerCase();
+      const mappedMainSlug = resolveMainCategorySlug(rawMain).toLowerCase();
+      const nameA = rawMain.replace(/-/g, ' ');
+      const nameB = mappedMainSlug.replace(/-/g, ' ');
+      rows = rows.filter((r) => {
+        const mc = r.main_category;
+        if (!mc) return false;
+        const s = (mc.slug || '').toLowerCase();
+        const n = (mc.name || '').toLowerCase();
+        return s === rawMain || s === mappedMainSlug || n === nameA || n === nameB;
+      });
     }
 
-    const subCategories = await SubCategory.find(query)
-      .populate({
-        path: 'mainCategory',
-        select: 'name slug',
-      })
-      .select('name slug description mainCategory')
-      .sort({ name: 1 })
-      .lean();
+    const subCategories = rows.map((r) => ({
+      _id: r.id,
+      id: r.id,
+      name: r.name,
+      slug: r.slug,
+      description: r.description || '',
+      mainCategory: {
+        _id: r.main_category.id,
+        id: r.main_category.id,
+        name: r.main_category.name,
+        slug: r.main_category.slug,
+      },
+    }));
 
     const payload = { success: true, subCategories };
-
-    // Cache for 10 minutes
-    cache.set(cacheKey, payload, 600);
+    cache.set(cacheKey, payload, 300);
 
     return NextResponse.json(payload, {
       status: 200,
@@ -92,7 +86,3 @@ export async function GET(req) {
     return NextResponse.json({ success: false, error: 'Internal Server Error' }, { status: 500 });
   }
 }
-
-// IMPORTANT: Assuming POST, PUT, DELETE operations for SubCategories
-// are handled by src/app/api/admin/sub-categories/route.js and require admin authentication.
-// If you had public POST/PUT/DELETE here, they should be removed or moved to admin API.

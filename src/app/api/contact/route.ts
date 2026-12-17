@@ -5,9 +5,21 @@ import { sendContactEnquiryNotification } from '../../../lib/email';
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { name, email, organization, company, phone, country, message, requirements, type, items } = body || {};
+    const {
+      name,
+      email,
+      organization,
+      company,
+      phone,
+      country,
+      message,
+      requirements,
+      serviceCategory,
+      targetScale,
+      type,
+      items,
+    } = body || {};
 
-    // Validate email
     const clientEmail = email ? String(email).trim().toLowerCase() : '';
     if (!clientEmail || !clientEmail.includes('@')) {
       return NextResponse.json(
@@ -17,28 +29,33 @@ export async function POST(req: Request) {
     }
 
     const clientName = name ? String(name).trim() : '';
-    const clientOrg = organization ? String(organization).trim() : (company ? String(company).trim() : '');
+    const clientOrg = organization ? String(organization).trim() : company ? String(company).trim() : '';
     const clientPhone = phone ? String(phone).trim() : '';
     const clientCountry = country ? String(country).trim() : '';
-    const clientMessage = message ? String(message).trim() : (requirements ? String(requirements).trim() : '');
+    const clientMessage = message ? String(message).trim() : requirements ? String(requirements).trim() : '';
+    const clientServiceCategory = serviceCategory ? String(serviceCategory).trim() : '';
+    const clientTargetScale = targetScale ? String(targetScale).trim() : '';
     const enquiryType = type ? String(type).trim() : 'contact';
     const compoundItems = Array.isArray(items) ? items : [];
 
-    // Dispatch email notification to info.pharmavive@gmail.com
-    // Non-blocking catch to ensure response is returned quickly
-    sendContactEnquiryNotification({
-      name: clientName,
-      email: clientEmail,
-      organization: clientOrg,
-      phone: clientPhone,
-      country: clientCountry,
-      message: clientMessage,
-      type: enquiryType,
-      items: compoundItems,
-      timestamp: new Date(),
-    }).catch((emailErr) => {
+    // Await email dispatch so serverless/container hosts do not terminate before SMTP completes
+    try {
+      await sendContactEnquiryNotification({
+        name: clientName,
+        email: clientEmail,
+        organization: clientOrg,
+        phone: clientPhone,
+        country: clientCountry,
+        message: clientMessage,
+        serviceCategory: clientServiceCategory,
+        targetScale: clientTargetScale,
+        type: enquiryType,
+        items: compoundItems,
+        timestamp: new Date(),
+      });
+    } catch (emailErr) {
       console.error('[Contact API] Failed to dispatch contact notification email:', emailErr);
-    });
+    }
 
     return NextResponse.json(
       {

@@ -5,96 +5,41 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { IoArrowForward } from 'react-icons/io5';
 
-const ROW1_CATEGORIES = [
+const EXPERTISE_CATEGORIES = [
   {
     id: 'api-impurity-standards',
     name: 'Impurity',
     href: '/products/category/api-impurity-standards',
-    image: '/category-icons/apis.png',
-    textColor: 'text-white',
-    btnTextColor: 'text-[#205b50]',
-    gradId: 'grad-impurity',
-    gradTop: '#76b1a4',
-    gradMid: '#4e8d80',
-    gradBot: '#2d6458',
-    backFill: '#3f786d',
-    backFillOpacity: '0.22',
-    backStroke: '#3f786d',
-    cardBorder: 'rgba(255,255,255,0.35)',
-    dishBg: 'bg-white/20 border-white/30',
+    image: '/category-icons/expertise-impurity.jpg',
+    topTint: 'bg-[#054233]',
   },
   {
     id: 'building-blocks',
     name: 'Building Blocks',
     href: '/products/category/building-blocks',
-    image: '/category-icons/intermediates.png',
-    textColor: 'text-[#131f37]',
-    btnTextColor: 'text-[#131f37]',
-    gradId: 'grad-blocks',
-    gradTop: '#f3f1fd',
-    gradMid: '#e0dcfb',
-    gradBot: '#cbcdfa',
-    backFill: '#c2c1f0',
-    backFillOpacity: '0.32',
-    backStroke: '#b2b0ea',
-    cardBorder: 'rgba(255,255,255,0.7)',
-    dishBg: 'bg-white/50 border-white/60 shadow-inner',
+    image: '/category-icons/expertise-building-blocks.jpg',
+    topTint: 'bg-[#f3f2fc]',
   },
   {
     id: 'cdmo',
     name: 'CDMO',
     href: '/services',
-    image: '/category-icons/cdmo.png',
-    textColor: 'text-[#131f37]',
-    btnTextColor: 'text-[#131f37]',
-    gradId: 'grad-cdmo',
-    gradTop: '#effaf8',
-    gradMid: '#d4f4ed',
-    gradBot: '#b6ede0',
-    backFill: '#a7e4d5',
-    backFillOpacity: '0.32',
-    backStroke: '#87d7c4',
-    cardBorder: 'rgba(255,255,255,0.7)',
-    dishBg: 'bg-white/50 border-white/60 shadow-inner',
+    image: '/category-icons/expertise-cdmo.jpg',
+    topTint: 'bg-[#effcf8]',
   },
   {
     id: 'nitrosamines',
     name: 'Nitrosamines',
     href: '/products/category/nitrosamines',
-    image: '/category-icons/impurities.png',
-    textColor: 'text-[#131f37]',
-    btnTextColor: 'text-[#131f37]',
-    gradId: 'grad-nitrosamines',
-    gradTop: '#f5f3fd',
-    gradMid: '#e4dffb',
-    gradBot: '#cfc9fa',
-    backFill: '#c8c5f1',
-    backFillOpacity: '0.32',
-    backStroke: '#b6b2ea',
-    cardBorder: 'rgba(255,255,255,0.7)',
-    dishBg: 'bg-white/50 border-white/60 shadow-inner',
+    image: '/category-icons/expertise-nitrosamines.jpg',
+    topTint: 'bg-[#f2effe]',
   },
   {
-    id: 'peptide-coupling-reagents',
-    name: 'Peptide Coupling Reagents',
-    displayName: (
-      <>
-        Peptide Coupling<br />Reagents
-      </>
-    ),
-    href: '/products/category/peptide-coupling-reagents',
-    image: '/category-icons/research-chemicals.png',
-    textColor: 'text-[#131f37]',
-    btnTextColor: 'text-[#131f37]',
-    gradId: 'grad-peptides',
-    gradTop: '#fff5ed',
-    gradMid: '#fde4cd',
-    gradBot: '#fbd3b2',
-    backFill: '#fbd7bb',
-    backFillOpacity: '0.32',
-    backStroke: '#f6c49e',
-    cardBorder: 'rgba(255,255,255,0.7)',
-    dishBg: 'bg-white/50 border-white/60 shadow-inner',
+    id: 'peptides',
+    name: 'Peptides',
+    href: '/products/category/peptides',
+    image: '/category-icons/expertise-peptides.jpg',
+    topTint: 'bg-[#fff3e6]',
   },
   {
     id: 'speciality-chemicals',
@@ -105,238 +50,232 @@ const ROW1_CATEGORIES = [
       </>
     ),
     href: '/products/category/speciality-chemicals',
-    image: '/category-icons/specialty-chemicals.png',
-    textColor: 'text-[#131f37]',
-    btnTextColor: 'text-[#131f37]',
-    gradId: 'grad-spec',
-    gradTop: '#eff6fe',
-    gradMid: '#d4e8fd',
-    gradBot: '#b6daf8',
-    backFill: '#89beec',
-    backFillOpacity: '0.32',
-    backStroke: '#72aee0',
-    cardBorder: 'rgba(255,255,255,0.7)',
-    dishBg: 'bg-white/50 border-white/60 shadow-inner',
+    image: '/category-icons/expertise-speciality-chemicals.jpg',
+    topTint: 'bg-[#eef6fe]',
+  },
+  {
+    id: 'amino-acids',
+    name: 'Amino Acids',
+    href: '/products/category/amino-acids',
+    image: '/category-icons/expertise-amino-acids.jpg',
+    topTint: 'bg-[#edfbf6]',
   },
 ];
 
 export default function CategoryGridSection() {
   return (
-    <section className="pt-8 pb-8 sm:pt-12 sm:pb-12 bg-gradient-to-b from-[#F8FAFB] via-white to-white">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-        
-        {/* Section Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-8 pb-2">
-          <div className="space-y-3 max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EBF7F6] text-[#008766] text-xs font-mono font-bold tracking-wider uppercase">
-              <span className="w-2 h-2 rounded-full bg-[#008766] animate-pulse" />
-              <span>PRODUCT CATEGORIES</span>
-            </div>
-            <h2 className="text-3xl sm:text-4xl lg:text-[40px] font-extrabold tracking-tight text-[#0E2358] leading-tight">
-              Explore Our <span className="text-[#008766]">Product Categories</span>
-            </h2>
-            <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-              Discover high-purity pharmaceutical impurities, stable isotope-labelled compounds, specialty intermediates, reference standards, and custom synthesis solutions designed for research, analytical development, and pharmaceutical innovation.
-            </p>
-          </div>
+    <section className="relative pt-10 pb-14 sm:pt-14 sm:pb-16 overflow-hidden bg-gradient-to-b from-[#f3fbf9] via-[#f9fdfc] to-[#eef9f5]">
+      {/* Subtle Ambient Corner Molecular Accents */}
+      <div className="absolute -top-8 -left-10 w-64 h-64 rounded-full bg-emerald-200/25 blur-3xl pointer-events-none" />
+      <div className="absolute -top-6 -right-10 w-72 h-72 rounded-full bg-teal-200/25 blur-3xl pointer-events-none" />
 
-          {/* Laboratory Beaker & Crystal Lattice Illustration */}
-          <div className="hidden md:block relative w-52 h-36 lg:w-60 lg:h-40 rounded-2xl overflow-hidden shadow-md border border-slate-200/80 shrink-0 group hover:shadow-[0_0_25px_rgba(0,135,102,0.25)] hover:border-[#008766]/40 transition-all duration-300">
-            <Image
-              src="/hero_molecular_crystal.jpg"
-              alt="Scientific Glassware & Crystal Lattice"
-              fill
-              sizes="240px"
-              className="object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent pointer-events-none" />
-            <div className="absolute bottom-2.5 left-3 right-3 text-white text-[11px] font-medium bg-black/40 backdrop-blur-xs px-2.5 py-1 rounded-md">
-              Analytical Grade Matrix
-            </div>
-          </div>
-        </div>
+      {/* Decorative Faint Top-Left Molecular Watermark */}
+      <svg
+        width="180"
+        height="140"
+        viewBox="0 0 180 140"
+        fill="none"
+        className="hidden lg:block absolute top-2 left-0 text-emerald-500/15 pointer-events-none"
+      >
+        <circle cx="28" cy="48" r="10" fill="currentColor" />
+        <circle cx="72" cy="24" r="7" fill="currentColor" />
+        <circle cx="88" cy="70" r="9" fill="currentColor" />
+        <circle cx="42" cy="102" r="8" fill="currentColor" />
+        <circle cx="132" cy="48" r="6" fill="currentColor" />
+        <line x1="28" y1="48" x2="72" y2="24" stroke="currentColor" strokeWidth="3" />
+        <line x1="28" y1="48" x2="88" y2="70" stroke="currentColor" strokeWidth="3" />
+        <line x1="28" y1="48" x2="42" y2="102" stroke="currentColor" strokeWidth="3" />
+        <line x1="88" y1="70" x2="132" y2="48" stroke="currentColor" strokeWidth="3" />
+      </svg>
 
-        {/* Outer White Card Container matching user mockup */}
-        <div className="bg-white rounded-[28px] sm:rounded-[36px] lg:rounded-[40px] p-4 sm:p-6 lg:p-8 shadow-[0_10px_40px_rgba(0,0,0,0.04)] border border-slate-200/70 relative overflow-hidden">
-          
-          {/* Row 1: 6 Hexagonal Cards with Molecular Connector Ribbon */}
-          <div className="relative mb-5">
-            {/* Molecular Bond Ribbon connecting cards horizontally */}
-            <div className="hidden lg:flex absolute top-[48%] -translate-y-1/2 left-2 right-2 h-10 pointer-events-none z-0 items-center justify-between opacity-35">
-              <svg className="w-full h-full" viewBox="0 0 900 40" fill="none" stroke="#2dd4bf" strokeWidth="1.6">
-                <line x1="125" y1="20" x2="165" y2="20" strokeDasharray="2 3" />
-                <polygon points="165,20 174,12 188,12 197,20 188,28 174,28" stroke="#14b8a6" strokeWidth="1.3" />
-                <line x1="197" y1="20" x2="275" y2="20" strokeDasharray="2 3" />
-                <polygon points="275,20 284,12 298,12 307,20 298,28 284,28" stroke="#14b8a6" strokeWidth="1.3" />
-                <line x1="307" y1="20" x2="425" y2="20" strokeDasharray="2 3" />
-                <polygon points="425,20 434,12 448,12 457,20 448,28 434,28" stroke="#14b8a6" strokeWidth="1.3" />
-                <line x1="457" y1="20" x2="575" y2="20" strokeDasharray="2 3" />
-                <polygon points="575,20 584,12 598,12 607,20 598,28 584,28" stroke="#14b8a6" strokeWidth="1.3" />
-                <line x1="607" y1="20" x2="725" y2="20" strokeDasharray="2 3" />
-                <polygon points="725,20 734,12 748,12 757,20 748,28 734,28" stroke="#14b8a6" strokeWidth="1.3" />
-                <line x1="757" y1="20" x2="785" y2="20" strokeDasharray="2 3" />
+      {/* Decorative Faint Top-Right Molecular Watermark */}
+      <svg
+        width="190"
+        height="140"
+        viewBox="0 0 190 140"
+        fill="none"
+        className="hidden lg:block absolute top-2 right-0 text-emerald-500/15 pointer-events-none"
+      >
+        <circle cx="152" cy="40" r="11" fill="currentColor" />
+        <circle cx="106" cy="22" r="7" fill="currentColor" />
+        <circle cx="114" cy="76" r="9" fill="currentColor" />
+        <circle cx="162" cy="96" r="7" fill="currentColor" />
+        <circle cx="64" cy="54" r="6" fill="currentColor" />
+        <line x1="152" y1="40" x2="106" y2="22" stroke="currentColor" strokeWidth="3" />
+        <line x1="152" y1="40" x2="114" y2="76" stroke="currentColor" strokeWidth="3" />
+        <line x1="114" y1="76" x2="162" y2="96" stroke="currentColor" strokeWidth="3" />
+        <line x1="114" y1="76" x2="64" y2="54" stroke="currentColor" strokeWidth="3" />
+      </svg>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 space-y-8 sm:space-y-9">
+        {/* Centered Header with Divider + Laboratory Flask Emblem */}
+        <div className="flex flex-col items-center text-center space-y-3">
+          <div className="flex items-center justify-center w-full max-w-md gap-3">
+            <span className="h-px flex-1 bg-gradient-to-r from-transparent via-emerald-500/35 to-emerald-600/45" />
+            <div className="w-9 h-9 rounded-full bg-white border border-emerald-600/40 shadow-xs flex items-center justify-center text-[#045d46]">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M9 3h6" />
+                <path d="M10 3v5.5L5.2 17.4A2 2 0 0 0 7 20h10a2 2 0 0 0 1.8-2.6L14 8.5V3" />
+                <path d="M7.5 15h9" />
               </svg>
             </div>
-
-            {/* 6 Grid Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-3.5 relative z-10">
-              {ROW1_CATEGORIES.map((item) => (
-                <Link
-                  key={item.id}
-                  href={item.href}
-                  prefetch={true}
-                  className="relative flex flex-col items-center justify-between p-3 sm:p-3.5 h-[185px] sm:h-[190px] group cursor-pointer transition-transform duration-200 hover:-translate-y-1.5 focus:outline-none"
-                >
-                  {/* Hexagonal Faceted SVG Card Background */}
-                  <svg className="absolute inset-0 w-full h-full pointer-events-none drop-shadow-xs group-hover:drop-shadow-sm transition-all" viewBox="0 0 135 190" preserveAspectRatio="none">
-                    {/* Outer Hexagon Backplate Tip */}
-                    <path
-                      d="M 12,24 L 63,4 Q 67.5,2 72,4 L 123,24 Q 129,27 129,35 L 129,152 Q 129,160 123,163 L 72,185 Q 67.5,187 63,185 L 12,163 Q 6,160 6,152 L 6,35 Q 6,27 12,24 Z"
-                      fill={item.backFill}
-                      fillOpacity={item.backFillOpacity}
-                      stroke={item.backStroke}
-                      strokeOpacity="0.6"
-                      strokeWidth="1.5"
-                    />
-                    {/* Foreground Card with Peaked Roof and Smooth Rounded Bottom */}
-                    <path
-                      d="M 12,24 L 63,4 Q 67.5,2 72,4 L 123,24 Q 129,27 129,35 L 129,148 Q 129,165 112,165 L 23,165 Q 6,165 6,148 L 6,35 Q 6,27 12,24 Z"
-                      fill={`url(#${item.gradId})`}
-                      stroke={item.cardBorder}
-                      strokeWidth="1"
-                    />
-                    <defs>
-                      <linearGradient id={item.gradId} x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={item.gradTop} />
-                        <stop offset="50%" stopColor={item.gradMid} />
-                        <stop offset="100%" stopColor={item.gradBot} />
-                      </linearGradient>
-                    </defs>
-                  </svg>
-
-                  {/* Card Content */}
-                  <div className="relative z-10 w-full flex flex-col items-center justify-between h-full pt-2.5 sm:pt-3 pb-1 text-center">
-                    {/* 3D Graphic inside Frosted Capsule Dish */}
-                    <div className={`w-14 h-14 sm:w-16 sm:h-16 rounded-full ${item.dishBg} backdrop-blur-xs flex items-center justify-center p-1.5 transition-transform duration-300 group-hover:scale-105`}>
-                      <div className="relative w-10 h-10 sm:w-11 sm:h-11">
-                        <Image
-                          src={item.image}
-                          alt={item.name}
-                          fill
-                          sizes="64px"
-                          className="object-contain drop-shadow-xs pointer-events-none"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Category Title */}
-                    <div className={`${item.textColor} font-bold text-xs sm:text-[13px] tracking-tight min-h-[32px] flex items-center justify-center px-1`}>
-                      {item.displayName || item.name}
-                    </div>
-
-                    {/* Explore Capsule Pill Button */}
-                    <div className={`bg-white ${item.btnTextColor} text-[11px] font-bold px-3.5 py-1 rounded-full shadow-xs flex items-center gap-1 group-hover:shadow-sm group-hover:scale-[1.03] transition-all`}>
-                      <span>Explore</span>
-                      <IoArrowForward size={11} className="group-hover:translate-x-0.5 transition-transform" />
-                    </div>
-                  </div>
-                </Link>
-              ))}
-            </div>
+            <span className="h-px flex-1 bg-gradient-to-l from-transparent via-emerald-500/35 to-emerald-600/45" />
           </div>
 
-          {/* Row 2: Stable Isotopes (2 cols) + Custom Synthesis & Bulk Orders Banner (4 cols) */}
-          <div className="grid grid-cols-1 md:grid-cols-6 gap-3.5 items-stretch">
-            
-            {/* Stable Isotopes (col-span-1 md:col-span-2) */}
-            <Link
-              href="/products/category/stable-isotopes"
-              prefetch={true}
-              className="col-span-1 md:col-span-2 rounded-2xl bg-gradient-to-br from-[#7791a5] via-[#657e92] to-[#50687b] border border-white/30 p-4 sm:p-5 flex items-center justify-between shadow-md relative overflow-hidden group cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg"
-            >
-              {/* Soft glass sheen */}
-              <div className="absolute -top-12 -left-12 w-36 h-36 rounded-full bg-white/10 blur-xl pointer-events-none" />
+          <h2 className="text-2xl sm:text-3xl lg:text-[36px] font-extrabold tracking-tight text-[#0E2358] leading-tight">
+            Our Areas of <span className="text-[#007a5c]">Expertise</span>
+          </h2>
 
-              {/* Isotope 3D Molecule Graphic with Labeled Atoms */}
-              <div className="relative w-24 h-24 sm:w-28 sm:h-28 shrink-0 flex items-center justify-center">
+          <p className="text-xs sm:text-sm md:text-[15px] text-slate-600 max-w-xl leading-relaxed">
+            Innovating across diverse domains to create a healthier, brighter future.
+          </p>
+        </div>
+
+        {/* 7-Card Expertise Row */}
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 sm:gap-3.5 items-stretch">
+          {EXPERTISE_CATEGORIES.map((item) => (
+            <Link
+              key={item.id}
+              href={item.href}
+              prefetch={true}
+              className={`${
+                item.id === 'api-impurity-standards' ? 'col-span-2 md:col-span-2 lg:col-span-1' : 'col-span-1'
+              } w-full flex flex-col rounded-[22px] overflow-hidden bg-white border border-slate-200/85 shadow-[0_8px_22px_rgba(14,35,88,0.06)] transition-all duration-300 group hover:-translate-y-1.5 hover:border-emerald-500/45 hover:shadow-[0_14px_30px_rgba(0,122,92,0.14)]`}
+            >
+              {/* Top Product / Science Visual with Smooth Curved Bottom Transition */}
+              <div className={`relative w-full h-[132px] sm:h-[142px] ${item.topTint} overflow-hidden shrink-0`}>
                 <Image
-                  src="/category-icons/stable-isotopes-feathered.png"
-                  alt="Stable Isotopes Molecule"
-                  width={112}
-                  height={112}
-                  className="object-contain drop-shadow-md group-hover:scale-105 transition-transform duration-300"
+                  src={item.image}
+                  alt={item.name}
+                  fill
+                  sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 180px"
+                  className="object-cover object-center group-hover:scale-105 transition-transform duration-500 ease-out"
                 />
+
+                {/* Subtle top-edge sheen */}
+                <div className="absolute inset-0 bg-gradient-to-b from-white/10 via-transparent to-transparent pointer-events-none" />
+
+                {/* Smooth Upward White Arch Divider at Bottom of Image */}
+                <svg
+                  viewBox="0 0 200 22"
+                  preserveAspectRatio="none"
+                  className="absolute -bottom-px left-0 w-full h-5 pointer-events-none"
+                >
+                  <path d="M0,20 Q100,4 200,20 L200,22 L0,22 Z" fill="#ffffff" />
+                </svg>
               </div>
 
-              {/* Text & Explore Button */}
-              <div className="flex flex-col items-start justify-center pl-3 space-y-3 relative z-10">
-                <h3 className="text-white font-bold text-base sm:text-lg leading-tight tracking-tight group-hover:text-emerald-100 transition-colors">
-                  Stable Isotopes
-                </h3>
-                <div className="bg-white text-[#2a4556] text-xs font-bold px-4 py-1.5 rounded-full shadow-sm flex items-center gap-1.5 group-hover:shadow group-hover:scale-[1.03] transition-all">
+              {/* Lower Card Body: Centered Title + Explore Pill */}
+              <div className="flex-1 bg-white px-2.5 pt-1.5 pb-4 flex flex-col items-center justify-between text-center gap-2.5">
+                <div className="min-h-[36px] flex items-center justify-center">
+                  <h3 className="text-[13px] sm:text-[13.5px] font-bold text-[#0E2358] leading-snug tracking-tight group-hover:text-[#007a5c] transition-colors">
+                    {item.displayName || item.name}
+                  </h3>
+                </div>
+
+                <div className="inline-flex items-center justify-center gap-1.5 text-[11px] font-bold px-3.5 py-1.5 rounded-full bg-white text-[#0E2358] border border-slate-300/90 shadow-2xs group-hover:bg-[#065f46] group-hover:text-white group-hover:border-[#065f46] transition-all duration-200">
                   <span>Explore</span>
                   <IoArrowForward size={11} className="group-hover:translate-x-0.5 transition-transform" />
                 </div>
               </div>
             </Link>
-
-            {/* Custom Synthesis & Bulk Orders Banner (col-span-1 md:col-span-4) */}
-            <div className="col-span-1 md:col-span-4 rounded-2xl bg-gradient-to-r from-[#023326] via-[#044c3a] to-[#016f52] border border-emerald-500/30 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5 shadow-lg relative overflow-hidden group">
-              {/* Luminous radial glow behind flask */}
-              <div className="absolute right-28 -top-8 w-52 h-52 rounded-full bg-emerald-400/25 blur-2xl pointer-events-none" />
-
-              {/* Diamond sparkle watermark */}
-              <div className="absolute right-3.5 bottom-2.5 opacity-25 pointer-events-none">
-                <svg width="30" height="30" viewBox="0 0 24 24" fill="white">
-                  <path d="M12 0 Q12 12 0 12 Q12 12 12 24 Q12 12 24 12 Q12 12 12 0 Z" />
-                </svg>
-              </div>
-
-              {/* Left Content */}
-              <div className="space-y-1.5 max-w-md relative z-10">
-                <div className="inline-flex items-center gap-1.5 text-[10px] font-bold tracking-wider text-[#34d399] uppercase font-mono">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#34d399] animate-pulse" />
-                  <span>CAN&apos;T FIND WHAT YOU NEED?</span>
-                </div>
-                <h3 className="text-lg sm:text-xl font-extrabold text-white tracking-tight">
-                  Custom Synthesis &amp; Bulk Orders
-                </h3>
-                <p className="text-xs sm:text-[13px] text-emerald-100/80 leading-relaxed">
-                  From target structure synthesis and impurity profiling to bulk commercial sourcing, connect directly with our specialized chemistry laboratory.
-                </p>
-              </div>
-
-              {/* Right Content: Glowing Flask + Contact Button */}
-              <div className="flex items-center gap-5 relative z-10 shrink-0">
-                {/* Glowing Laboratory Flask SVG */}
-                <div className="hidden sm:flex w-12 h-14 relative items-center justify-center filter drop-shadow-[0_0_8px_rgba(255,255,255,0.75)]">
-                  <svg viewBox="0 0 50 60" fill="none" stroke="white" strokeWidth="2.2" className="w-full h-full">
-                    <line x1="15" y1="7" x2="35" y2="7" strokeLinecap="round" />
-                    <line x1="25" y1="7" x2="25" y2="18" />
-                    <path d="M 25,18 L 8,48 Q 6,52 10,54 L 40,54 Q 44,52 42,48 L 25,18 Z" strokeLinejoin="round" strokeLinecap="round" />
-                    <line x1="14" y1="40" x2="36" y2="40" strokeDasharray="2.5 2" strokeWidth="1.5" />
-                    <circle cx="20" cy="46" r="2.5" fill="white" stroke="none" />
-                    <circle cx="30" cy="48" r="1.8" fill="white" stroke="none" />
-                  </svg>
-                </div>
-
-                {/* Contact Us Pill Button */}
-                <Link
-                  href="/contact"
-                  prefetch={true}
-                  className="bg-white text-[#043328] text-xs sm:text-[13px] font-bold px-5 py-2.5 rounded-full shadow-md hover:bg-emerald-50 hover:shadow-lg hover:scale-[1.02] transition-all flex items-center gap-1.5 shrink-0"
-                >
-                  <span>Contact Us</span>
-                  <IoArrowForward size={13} />
-                </Link>
-              </div>
-            </div>
-
-          </div>
-
+          ))}
         </div>
 
+        {/* Full-Width Custom Synthesis & Bulk Orders Banner with Curved Flask Photo Left + Emerald Body Right */}
+        <div className="relative rounded-[22px] sm:rounded-[26px] overflow-hidden bg-[#023b2c] shadow-[0_16px_42px_rgba(2,59,44,0.22)] border border-emerald-500/20 min-h-[168px] sm:min-h-[182px] flex items-stretch">
+          {/* Left Laboratory Glassware Photo */}
+          <div className="hidden md:block relative w-[36%] lg:w-[34%] shrink-0 overflow-hidden">
+            <Image
+              src="/category-icons/expertise-banner-flasks.jpg"
+              alt="Laboratory Erlenmeyer Flasks"
+              fill
+              sizes="(max-width: 1024px) 36vw, 420px"
+              className="object-cover object-center scale-105"
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-black/15 via-transparent to-transparent pointer-events-none" />
+          </div>
+
+          {/* Sweeping Curved S-Wave Overlap into Dark Emerald Gradient */}
+          <div className="relative flex-1 flex flex-col lg:flex-row lg:items-center justify-between gap-5 p-6 sm:p-8 lg:pl-10 lg:pr-9 bg-gradient-to-r from-[#023a2b] via-[#04523d] to-[#0a6d52]">
+            {/* Curved SVG Wave Bridge Overlapping the Left Photo */}
+            <svg
+              viewBox="0 0 120 200"
+              preserveAspectRatio="none"
+              className="hidden md:block absolute top-0 -left-[92px] w-[94px] h-full pointer-events-none"
+            >
+              <path
+                d="M120,0 L120,200 L0,200 C55,155 48,45 120,0 Z"
+                fill="#023a2b"
+              />
+            </svg>
+
+            {/* Faint Hexagonal Molecular Lattice Watermark on Right */}
+            <svg
+              width="210"
+              height="180"
+              viewBox="0 0 210 180"
+              fill="none"
+              className="hidden sm:block absolute right-0 top-0 h-full text-emerald-300/12 pointer-events-none"
+            >
+              <polygon points="150,20 176,35 176,65 150,80 124,65 124,35" stroke="currentColor" strokeWidth="1.8" />
+              <polygon points="196,65 222,80 222,110 196,125 170,110 170,80" stroke="currentColor" strokeWidth="1.8" />
+              <polygon points="150,110 176,125 176,155 150,170 124,155 124,125" stroke="currentColor" strokeWidth="1.8" />
+              <circle cx="150" cy="20" r="3.5" fill="currentColor" />
+              <circle cx="176" cy="65" r="3.5" fill="currentColor" />
+              <circle cx="124" cy="65" r="3.5" fill="currentColor" />
+              <circle cx="150" cy="110" r="3.5" fill="currentColor" />
+            </svg>
+
+            {/* Banner Copy */}
+            <div className="relative z-10 space-y-2 max-w-2xl">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0e7458]/70 border border-emerald-400/25 text-[10px] font-mono font-bold tracking-wider text-emerald-200 uppercase">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#4ade80] animate-pulse" />
+                <span>CAN&apos;T FIND WHAT YOU NEED?</span>
+              </div>
+              <h3 className="text-xl sm:text-2xl lg:text-[26px] font-extrabold text-white tracking-tight leading-snug">
+                Custom Synthesis &amp; <span className="text-[#4ade80]">Bulk Orders</span>
+              </h3>
+              <p className="text-xs sm:text-sm text-emerald-100/85 leading-relaxed max-w-xl">
+                From target structure synthesis and impurity profiling to bulk commercial sourcing, connect directly with our specialized chemistry laboratory.
+              </p>
+            </div>
+
+            {/* Divider + Contact Us Pill Button */}
+            <div className="relative z-10 flex items-center gap-6 shrink-0">
+              <span className="hidden lg:block w-px h-14 bg-white/15" />
+              <Link
+                href="/contact"
+                prefetch={true}
+                className="bg-white text-[#0E2358] text-xs sm:text-[13px] font-bold pl-5 pr-2.5 py-2 rounded-full shadow-lg hover:bg-emerald-50 hover:scale-[1.03] transition-all inline-flex items-center gap-3 group shrink-0"
+              >
+                <span>Contact Us</span>
+                <span className="w-7 h-7 rounded-full bg-[#0a7a5c] text-white flex items-center justify-center group-hover:translate-x-0.5 transition-transform">
+                  <IoArrowForward size={13} />
+                </span>
+              </Link>
+            </div>
+          </div>
+        </div>
       </div>
+
+      {/* Subtle Bottom Flowing Emerald Wave Accent */}
+      <svg
+        viewBox="0 0 1440 54"
+        preserveAspectRatio="none"
+        className="absolute bottom-0 left-0 w-full h-7 sm:h-10 pointer-events-none opacity-80"
+      >
+        <path
+          d="M0,22 C280,52 620,6 960,28 C1180,42 1320,18 1440,10 L1440,54 L0,54 Z"
+          fill="#065f46"
+          fillOpacity="0.12"
+        />
+        <path
+          d="M0,36 C360,12 740,54 1120,26 C1280,14 1380,28 1440,32 L1440,54 L0,54 Z"
+          fill="#059669"
+          fillOpacity="0.10"
+        />
+      </svg>
     </section>
   );
 }

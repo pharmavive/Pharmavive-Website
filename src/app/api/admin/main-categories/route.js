@@ -1,17 +1,36 @@
 // src/app/api/admin/main-categories/route.js
 import { NextResponse } from 'next/server';
 import { getToken } from 'next-auth/jwt';
-import dbConnect from '@/lib/mongodb';
-import MainCategory from '@/models/MainCategory';
-import slugify from 'slugify'; // To generate slugs for main categories
+import { getAsunaAdmin, newId, isUniqueViolation, getAuthSecret } from '@/lib/postgres';
+import { generateSlug } from '@/utils/stringUtils';
+import cache from '@/lib/cache';
 
-// GET handler to fetch all main categories
+// GET handler to fetch all main categories (Admin only)
 export async function GET(req) {
-  console.log('--- GET /api/admin/main-categories received ---');
   try {
-    await dbConnect();
-    const mainCategories = await MainCategory.find({}).sort({ name: 1 }); // Sort by name alphabetically
-    console.log(`Fetched ${mainCategories.length} main categories.`);
+    const token = await getToken({ req, secret: getAuthSecret() });
+    if (!token || !token.isAdmin) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const db = getAsunaAdmin();
+    const { data: rows, error } = await db
+      .from('main_categories')
+      .select('id, name, slug, created_at, updated_at')
+      .order('name', { ascending: true })
+      .limit(1000);
+
+    if (error) throw error;
+
+    const mainCategories = (rows || []).map((m) => ({
+      _id: m.id,
+      id: m.id,
+      name: m.name,
+      slug: m.slug,
+      createdAt: m.created_at,
+      updatedAt: m.updated_at,
+    }));
+
     return NextResponse.json({ mainCategories }, { status: 200 });
   } catch (error) {
     console.error('Failed to fetch main categories:', error);
@@ -21,11 +40,8 @@ export async function GET(req) {
 
 // POST handler to create a new main category
 export async function POST(req) {
-  console.log('--- POST /api/admin/main-categories received ---');
-
-  const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
+  const token = await getToken({ req, secret: getAuthSecret() });
   if (!token || !token.isAdmin) {
-    console.warn('Unauthorized access attempt to create main category.');
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
@@ -35,32 +51,57 @@ export async function POST(req) {
       return NextResponse.json({ error: 'Main category name is required.' }, { status: 400 });
     }
 
-    await dbConnect();
+    const cleanName = name.trim();
+    const slug = generateSlug(cleanName);
+    const id = newId();
+    const db = getAsunaAdmin();
 
-    // Generate slug from the name
-    const slug = slugify(name, { lower: true, strict: true });
+    const { data: created, error } = await db
+      .from('main_categories')
+      .insert({
+        id,
+        name: cleanName,
+        slug,
+      })
+      .select('id, name, slug, created_at, updated_at')
+      .single();
 
-    const newMainCategory = new MainCategory({ name: name.trim(), slug });
-    await newMainCategory.save();
-    console.log('Main category created successfully:', newMainCategory);
-    return NextResponse.json({ message: 'Main category created successfully', mainCategory: newMainCategory }, { status: 201 });
+    if (error) throw error;
+    cache.invalidateCatalog();
 
+    return NextResponse.json(
+      {
+        message: 'Main category created successfully',
+        mainCategory: {
+          _id: created.id,
+          id: created.id,
+          name: created.name,
+          slug: created.slug,
+          createdAt: created.created_at,
+          updatedAt: created.updated_at,
+        },
+      },
+      { status: 201 }
+    );
   } catch (error) {
     console.error('Failed to create main category:', error);
-    if (error.code === 11000) { // Duplicate key error
-      return NextResponse.json({ error: 'A main category with this name or slug already exists.' }, { status: 409 });
+    if (isUniqueViolation(error)) {
+      return NextResponse.json(
+        { error: 'A main category with this name or slug already exists.' },
+        { status: 409 }
+      );
     }
-    return NextResponse.json({ error: `Failed to create main category: ${error.message}` }, { status: 500 });
+    return NextResponse.json(
+      { error: `Failed to create main category: ${error?.message || 'Unknown error'}` },
+      { status: 500 }
+    );
   }
 }
 
-// DELETE handler to delete a main category
+// DELETE handler to delete a main category (blocks if subcategories still reference it)
 export async function DELETE(req) {
-  console.log('--- DELETE /api/admin/main-categories received ---');
-
-  const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
+  const token = await getToken({ req, secret: getAuthSecret() });
   if (!token || !token.isAdmin) {
-    console.warn('Unauthorized access attempt to delete main category.');
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
@@ -72,19 +113,41 @@ export async function DELETE(req) {
   }
 
   try {
-    await dbConnect();
-    const deletedMainCategory = await MainCategory.findByIdAndDelete(id);
+    const db = getAsunaAdmin();
+    const { count: subCount, error: countErr } = await db
+      .from('sub_categories')
+      .select('id', { count: 'exact', head: true })
+      .eq('main_category_id', id);
 
-    if (!deletedMainCategory) {
-      console.warn(`Main category with ID ${id} not found for deletion.`);
+    if (countErr) throw countErr;
+    const totalSubs = Number(subCount || 0);
+    if (totalSubs > 0) {
+      return NextResponse.json(
+        {
+          error: `Cannot delete main category. ${totalSubs} subcategories are still linked to it. Delete or reassign them first.`,
+        },
+        { status: 409 }
+      );
+    }
+
+    const { data: deleted, error: delErr } = await db
+      .from('main_categories')
+      .delete()
+      .eq('id', id)
+      .select('id, name');
+
+    if (delErr) throw delErr;
+    if (!deleted || deleted.length === 0) {
       return NextResponse.json({ error: 'Main category not found.' }, { status: 404 });
     }
 
-    console.log('Main category deleted successfully:', deletedMainCategory.name);
+    cache.invalidateCatalog();
     return NextResponse.json({ message: 'Main category deleted successfully' }, { status: 200 });
-
   } catch (error) {
     console.error('Failed to delete main category:', error);
-    return NextResponse.json({ error: `Failed to delete main category: ${error.message}` }, { status: 500 });
+    return NextResponse.json(
+      { error: `Failed to delete main category: ${error?.message || 'Unknown error'}` },
+      { status: 500 }
+    );
   }
 }

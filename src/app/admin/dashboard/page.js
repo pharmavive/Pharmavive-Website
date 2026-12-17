@@ -3,7 +3,7 @@
 
 import { useSession, signOut } from 'next-auth/react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 
@@ -38,7 +38,7 @@ import {
 const POST_CATEGORIES = ['Blog', 'News & Events'];
 const MIN_SEARCH_LENGTH = 4;
 
-export default function AdminDashboard() {
+function AdminDashboardContent() {
   const { data: session, status } = useSession();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -103,12 +103,14 @@ export default function AdminDashboard() {
   const [selectedMainCategoryForSub, setSelectedMainCategoryForSub] = useState('');
   const [subCategoryLoading, setSubCategoryLoading] = useState(false);
 
-  // Redirect if not authenticated
+  // Redirect if not authenticated or not an admin
   useEffect(() => {
     if (status === 'unauthenticated') {
       router.push('/admin/signin');
+    } else if (status === 'authenticated' && !session?.user?.isAdmin) {
+      router.push('/');
     }
-  }, [status, router]);
+  }, [status, session, router]);
 
   // Fetch functions
   const fetchPostsList = async () => {
@@ -869,7 +871,7 @@ export default function AdminDashboard() {
     );
   }
 
-  if (status === 'unauthenticated') {
+  if (status === 'unauthenticated' || !session?.user?.isAdmin) {
     return null;
   }
 
@@ -1396,7 +1398,7 @@ export default function AdminDashboard() {
                   {productsList.map((product) => {
                     const productLinkValid = product.subCategory?.slug && product.slug;
                     const productHref = productLinkValid
-                      ? `/products/${encodeURIComponent(product.subCategory.slug.toLowerCase())}/${encodeURIComponent(product.slug)}`
+                      ? `/products/browse/${encodeURIComponent(product.subCategory.slug.toLowerCase())}/${encodeURIComponent(product.slug)}`
                       : '#';
 
                     const isInstock = product.stock === 'Instock';
@@ -1568,7 +1570,7 @@ export default function AdminDashboard() {
                     {uploadFile ? uploadFile.name : 'Select or drag your spreadsheet file here'}
                   </h3>
                   <p className="text-xs text-slate-400 mt-1">
-                    Supports Microsoft Excel (.xlsx) and Comma-Separated Values (.csv) up to 25MB
+                    Supports Microsoft Excel (.xlsx) and Comma-Separated Values (.csv) up to 10MB
                   </p>
 
                   <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
@@ -2135,5 +2137,20 @@ export default function AdminDashboard() {
 
       </div>
     </div>
+  );
+}
+
+export default function AdminDashboard() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-b from-[#F2FBF8] via-[#F8FCFB] to-white">
+          <div className="w-12 h-12 border-4 border-[#00A389]/20 border-t-[#00A389] rounded-full animate-spin"></div>
+          <p className="mt-4 text-sm font-semibold text-[#0E2358] tracking-wide">Loading Admin Dashboard...</p>
+        </div>
+      }
+    >
+      <AdminDashboardContent />
+    </Suspense>
   );
 }
