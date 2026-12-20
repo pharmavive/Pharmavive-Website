@@ -157,26 +157,28 @@ export default function ProductInfoModal({ product, onClose, onUpdateQuantity })
                     <td className="py-2.5 px-4 font-mono font-bold text-slate-900">{product.catNumber}</td>
                   </tr>
                 )}
-                {product.casNumber && (
-                  <tr>
-                    <td className="py-2.5 px-4 font-semibold text-slate-500">CAS Registry No</td>
-                    <td className="py-2.5 px-4 font-mono font-bold text-[#00A389]">{product.casNumber}</td>
-                  </tr>
-                )}
-                {product.molecularFormula && (
-                  <tr className="bg-slate-50/40">
-                    <td className="py-2.5 px-4 font-semibold text-slate-500">Molecular Formula</td>
-                    <td className="py-2.5 px-4 font-semibold text-slate-900 font-mono">
-                      {formatMolecularFormula(product.molecularFormula)}
-                    </td>
-                  </tr>
-                )}
-                {product.molecularWeight && (
-                  <tr>
-                    <td className="py-2.5 px-4 font-semibold text-slate-500">Molecular Weight</td>
-                    <td className="py-2.5 px-4 font-mono font-semibold text-slate-900">{product.molecularWeight}</td>
-                  </tr>
-                )}
+                <tr>
+                  <td className="py-2.5 px-4 font-semibold text-slate-500">CAS Registry No</td>
+                  <td className="py-2.5 px-4 font-mono font-bold text-[#00A389]">
+                    {product.casNumber && product.casNumber !== 'NA' ? product.casNumber : 'Verify on COA'}
+                  </td>
+                </tr>
+                <tr className="bg-slate-50/40">
+                  <td className="py-2.5 px-4 font-semibold text-slate-500">Molecular Formula</td>
+                  <td className="py-2.5 px-4 font-semibold text-slate-900 font-mono">
+                    {product.molecularFormula && product.molecularFormula !== 'NA'
+                      ? formatMolecularFormula(product.molecularFormula)
+                      : 'Verify on COA'}
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-2.5 px-4 font-semibold text-slate-500">Molecular Weight</td>
+                  <td className="py-2.5 px-4 font-mono font-semibold text-slate-900">
+                    {product.molecularWeight && product.molecularWeight !== 'NA'
+                      ? `${product.molecularWeight} g/mol`
+                      : 'Verify on COA'}
+                  </td>
+                </tr>
                 {product.purity && (
                   <tr className="bg-slate-50/40">
                     <td className="py-2.5 px-4 font-semibold text-slate-500">Purity Standard</td>

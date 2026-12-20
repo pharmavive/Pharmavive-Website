@@ -552,7 +552,7 @@ export default function CatalogProductsExplorer() {
 
                     {/* CAS and Cat No */}
                     <div className="flex items-center justify-between text-[11px] font-mono text-slate-500">
-                      <span>CAS No. <strong>{prod.casNumber || 'N/A'}</strong></span>
+                      <span>CAS No. <strong>{prod.casNumber && prod.casNumber !== 'NA' ? prod.casNumber : 'Verify on COA'}</strong></span>
                     </div>
                     <div className="text-[10.5px] font-mono text-slate-400 truncate">
                       Cat No. {prod.catNumber || 'PV-N/A'}
@@ -564,13 +564,13 @@ export default function CatalogProductsExplorer() {
                     <div className="flex items-center justify-between">
                       <span className="text-slate-400">Formula</span>
                       <span className="font-mono font-semibold text-slate-700 text-right truncate max-w-[120px]">
-                        {prod.molecularFormula ? formatMolecularFormula(prod.molecularFormula) : 'N/A'}
+                        {prod.molecularFormula && prod.molecularFormula !== 'NA' ? formatMolecularFormula(prod.molecularFormula) : 'Verify on COA'}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-slate-400">Weight</span>
                       <span className="font-mono font-semibold text-slate-700 truncate max-w-[120px]">
-                        {prod.molecularWeight ? `${prod.molecularWeight} g/mol` : 'N/A'}
+                        {prod.molecularWeight && prod.molecularWeight !== 'NA' ? `${prod.molecularWeight} g/mol` : 'Verify on COA'}
                       </span>
                     </div>
                   </div>
@@ -641,9 +641,9 @@ export default function CatalogProductsExplorer() {
                             {catName}
                           </span>
                         </td>
-                        <td className="py-3 px-4 font-mono font-semibold">{prod.casNumber || 'N/A'}</td>
-                        <td className="py-3 px-4 font-mono">{prod.molecularFormula ? formatMolecularFormula(prod.molecularFormula) : 'N/A'}</td>
-                        <td className="py-3 px-4 font-mono">{prod.molecularWeight ? `${prod.molecularWeight} g/mol` : 'N/A'}</td>
+                        <td className="py-3 px-4 font-mono font-semibold">{prod.casNumber && prod.casNumber !== 'NA' ? prod.casNumber : 'Verify on COA'}</td>
+                        <td className="py-3 px-4 font-mono">{prod.molecularFormula && prod.molecularFormula !== 'NA' ? formatMolecularFormula(prod.molecularFormula) : 'Verify on COA'}</td>
+                        <td className="py-3 px-4 font-mono">{prod.molecularWeight && prod.molecularWeight !== 'NA' ? `${prod.molecularWeight} g/mol` : 'Verify on COA'}</td>
                         <td className="py-3 px-4">
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
                             prod.stock === 'Instock' ? 'bg-[#EBF7F4] text-[#00897B]' : 'bg-amber-50 text-amber-700'

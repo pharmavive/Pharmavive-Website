@@ -402,7 +402,7 @@ export default function ProductDetailPage() {
                   </span>
                   <div className="flex items-center gap-1.5">
                     <span className="font-semibold text-slate-900 text-xs sm:text-sm">
-                      {product.casNumber && product.casNumber !== 'NA' ? product.casNumber : 'NA (Impurity Standard)'}
+                      {product.casNumber && product.casNumber !== 'NA' ? product.casNumber : 'Verify on COA'}
                     </span>
                     {product.casNumber && product.casNumber !== 'NA' && (
                       <button
@@ -446,7 +446,7 @@ export default function ProductDetailPage() {
                   </span>
                   <div className="flex items-center gap-1.5">
                     <span className="font-semibold text-slate-900 text-xs sm:text-sm">
-                      {product.molecularFormula ? formatMolecularFormula(product.molecularFormula) : 'Verified on CoA'}
+                      {product.molecularFormula && product.molecularFormula !== 'NA' ? formatMolecularFormula(product.molecularFormula) : 'Verify on COA'}
                     </span>
                     {product.molecularFormula && (
                       <button
@@ -467,7 +467,7 @@ export default function ProductDetailPage() {
                     Mol Wt.
                   </span>
                   <span className="font-semibold text-slate-900 text-xs sm:text-sm">
-                    {product.molecularWeight ? `${product.molecularWeight} g/mol` : 'Specified on CoA'}
+                    {product.molecularWeight && product.molecularWeight !== 'NA' ? `${product.molecularWeight} g/mol` : 'Verify on COA'}
                   </span>
                 </div>
 

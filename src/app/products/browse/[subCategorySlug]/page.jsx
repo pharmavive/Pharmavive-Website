@@ -453,26 +453,28 @@ function ProductsBySubCategoryContent() {
 
                           {/* Chemical Specs */}
                           <div className="space-y-1 text-xs text-slate-500 pt-1">
-                            {product.casNumber && (
-                              <p className="flex items-center justify-between font-mono">
-                                <span>CAS:</span>
-                                <span className="text-slate-800 font-semibold">{product.casNumber}</span>
-                              </p>
-                            )}
-                            {product.molecularFormula && (
-                              <p className="flex items-center justify-between">
-                                <span>Formula:</span>
-                                <span className="text-slate-800 font-medium">
-                                  {formatMolecularFormula(product.molecularFormula)}
-                                </span>
-                              </p>
-                            )}
-                            {product.molecularWeight && (
-                              <p className="flex items-center justify-between font-mono">
-                                <span>Mol. Wt:</span>
-                                <span className="text-slate-800 font-medium">{product.molecularWeight}</span>
-                              </p>
-                            )}
+                            <p className="flex items-center justify-between font-mono">
+                              <span>CAS:</span>
+                              <span className="text-slate-800 font-semibold">
+                                {product.casNumber && product.casNumber !== 'NA' ? product.casNumber : 'Verify on COA'}
+                              </span>
+                            </p>
+                            <p className="flex items-center justify-between">
+                              <span>Formula:</span>
+                              <span className="text-slate-800 font-medium">
+                                {product.molecularFormula && product.molecularFormula !== 'NA'
+                                  ? formatMolecularFormula(product.molecularFormula)
+                                  : 'Verify on COA'}
+                              </span>
+                            </p>
+                            <p className="flex items-center justify-between font-mono">
+                              <span>Mol. Wt:</span>
+                              <span className="text-slate-800 font-medium">
+                                {product.molecularWeight && product.molecularWeight !== 'NA'
+                                  ? product.molecularWeight
+                                  : 'Verify on COA'}
+                              </span>
+                            </p>
                           </div>
                         </div>
                       </div>
@@ -543,13 +545,13 @@ function ProductsBySubCategoryContent() {
                             </Link>
                           </td>
                           <td className="py-3 px-4 text-slate-700 whitespace-nowrap">
-                            {product.casNumber || '—'}
+                            {product.casNumber && product.casNumber !== 'NA' ? product.casNumber : 'Verify on COA'}
                           </td>
                           <td className="py-3 px-4 whitespace-nowrap">
-                            {product.molecularFormula ? formatMolecularFormula(product.molecularFormula) : '—'}
+                            {product.molecularFormula && product.molecularFormula !== 'NA' ? formatMolecularFormula(product.molecularFormula) : 'Verify on COA'}
                           </td>
                           <td className="py-3 px-4 text-slate-700 whitespace-nowrap">
-                            {product.molecularWeight || '—'}
+                            {product.molecularWeight && product.molecularWeight !== 'NA' ? product.molecularWeight : 'Verify on COA'}
                           </td>
                           <td className="py-3 px-4 whitespace-nowrap">
                             <span
